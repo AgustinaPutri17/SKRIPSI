@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/student_service.dart';
 import '../../widgets/smart_pkl_header.dart';
 import '../../widgets/status_pill.dart';
@@ -31,10 +32,11 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
   bool _isCreating = false;
   int? _editingProjectId;
 
-  // Controller formulir projek (4 bagian utama)
+  // Controller formulir projek (4 bagian utama + tautan Google Docs opsional)
   final TextEditingController _namaDescController = TextEditingController();
   final TextEditingController _planningController = TextEditingController();
   final TextEditingController _pelaksanaanController = TextEditingController();
+  final TextEditingController _googleDocsController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSubmitting = false;
@@ -59,6 +61,7 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
     _namaDescController.dispose();
     _planningController.dispose();
     _pelaksanaanController.dispose();
+    _googleDocsController.dispose();
     super.dispose();
   }
 
@@ -101,7 +104,9 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
       _namaDescController.clear();
       _planningController.clear();
       _pelaksanaanController.clear();
+      _googleDocsController.clear();
       _selectedFilePath = null;
+      _selectedFileBytes = null;
       _selectedFileName = null;
       _selectedFileSize = 0;
       _isCreating = true;
@@ -122,6 +127,7 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
       _namaDescController.text = namaDesc;
       _planningController.text = proj['plan']?.toString() ?? '';
       _pelaksanaanController.text = proj['result']?.toString() ?? '';
+      _googleDocsController.text = proj['google_docs_url']?.toString() ?? '';
       _selectedFilePath = null;
       _selectedFileName = proj['document_name']?.toString();
       _selectedFileSize = proj['document_size'] as int? ?? 0;
@@ -191,6 +197,7 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
     final namaDesc = _namaDescController.text.trim();
     final plan = _planningController.text.trim();
     final result = _pelaksanaanController.text.trim();
+    final googleDocsUrl = _googleDocsController.text.trim();
 
     if (namaDesc.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -198,6 +205,46 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
           content: Text('Silakan masukkan 1. Nama & Deskripsi Pekerjaan projek terlebih dahulu.'),
           backgroundColor: Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (googleDocsUrl.isNotEmpty &&
+        !googleDocsUrl.startsWith('http://') &&
+        !googleDocsUrl.startsWith('https://')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tautan Google Docs harus diawali dengan https:// atau http://'),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final bool hasNewPdf =
+        _selectedFileBytes != null || (_selectedFilePath != null && _selectedFilePath!.isNotEmpty);
+    final bool hasExistingPdf =
+        _editingProjectId != null && _selectedFileName != null && _selectedFileName!.trim().isNotEmpty;
+    if (!hasNewPdf && !hasExistingPdf) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Dokumen pendukung projek (PDF) wajib dilampirkan sebelum mengajukan projek.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       );
       return;
@@ -220,6 +267,7 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
         fileBytes: _selectedFileBytes,
         documentName: _selectedFileName,
         documentSize: _selectedFileSize,
+        googleDocsUrl: googleDocsUrl,
         submitImmediately: true,
       );
 
@@ -232,6 +280,7 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
             _namaDescController.clear();
             _planningController.clear();
             _pelaksanaanController.clear();
+            _googleDocsController.clear();
             _selectedFilePath = null;
             _selectedFileBytes = null;
             _selectedFileName = null;
@@ -458,6 +507,36 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
     );
   }
 
+  Future<void> _openGoogleDocsUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || (!uri.isScheme('http') && !uri.isScheme('https'))) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tautan Google Docs tidak valid.'),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Tidak dapat membuka tautan Google Docs: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   /// Kartu tampilan riwayat projek
   Widget _buildProjectCard(Map<String, dynamic> proj) {
     final title = proj['title']?.toString() ?? 'Projek Siswa';
@@ -465,7 +544,9 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
     final plan = proj['plan']?.toString() ?? '';
     final result = proj['result']?.toString() ?? '';
     final docName = proj['document_name']?.toString();
+    final googleDocsUrl = proj['google_docs_url']?.toString();
     final status = proj['status']?.toString() ?? 'draft';
+    final teacherGuidanceStatus = proj['teacher_guidance_status']?.toString();
     final submittedAt = proj['submitted_at']?.toString() ?? proj['created_at']?.toString() ?? '';
     final reviews = proj['reviews'] as List<dynamic>? ?? [];
 
@@ -534,6 +615,51 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
             Text(
               'Diajukan: ${submittedAt.length >= 10 ? submittedAt.substring(0, 10) : submittedAt}',
               style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+            ),
+          ],
+
+          if (teacherGuidanceStatus != null && teacherGuidanceStatus.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: teacherGuidanceStatus == 'approved'
+                    ? const Color(0xFFEFF6FF)
+                    : const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: teacherGuidanceStatus == 'approved'
+                      ? const Color(0xFFBFDBFE)
+                      : const Color(0xFFFCD34D),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    teacherGuidanceStatus == 'approved'
+                        ? Icons.school_rounded
+                        : Icons.edit_note_rounded,
+                    size: 14,
+                    color: teacherGuidanceStatus == 'approved'
+                        ? const Color(0xFF1D4ED8)
+                        : const Color(0xFFB45309),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    teacherGuidanceStatus == 'approved'
+                        ? 'Bimbingan Guru: Disetujui'
+                        : 'Bimbingan Guru: Perlu Revisi',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: teacherGuidanceStatus == 'approved'
+                          ? const Color(0xFF1D4ED8)
+                          : const Color(0xFFB45309),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
 
@@ -638,6 +764,49 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
             ),
           ],
 
+          // 5. Tautan Google Docs (Opsional)
+          if (googleDocsUrl != null && googleDocsUrl.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _openGoogleDocsUrl(googleDocsUrl),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.description_rounded, color: Color(0xFF2563EB), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          googleDocsUrl,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E3A8A)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF2563EB)),
+                          SizedBox(width: 4),
+                          Text('Google Docs', style: TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+
           // Catatan & Evaluasi Pembimbing Industri (DU/DI)
           if (reviews.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -716,14 +885,14 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
           ],
 
           // Tombol Ubah / Revisi jika status perlu revisi atau draf
-          if (status == 'revision' || status == 'draft') ...[
+          if (status == 'revision' || status == 'draft' || teacherGuidanceStatus == 'revision') ...[
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
                 onPressed: () => _openEditForm(proj),
                 icon: const Icon(Icons.edit_rounded, size: 16),
-                label: Text(status == 'revision' ? 'Perbaiki & Ajukan Ulang' : 'Lanjutkan Edit Draf'),
+                label: Text((status == 'revision' || teacherGuidanceStatus == 'revision') ? 'Perbaiki & Ajukan Ulang' : 'Lanjutkan Edit Draf'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF2563EB),
                   side: const BorderSide(color: Color(0xFF2563EB)),
@@ -802,6 +971,15 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
 
           // Card 4: 4. Dokumen / Berkas Pendukung Projek (PDF Maks. 15 MB)
           _buildPdfUploadCard(),
+          const SizedBox(height: 14),
+
+          // Card 5: 5. Tautan Google Docs Laporan (Opsional)
+          _buildSectionCard(
+            title: '5. Tautan Google Docs (Opsional)',
+            hintText: 'Contoh: https://docs.google.com/document/d/...\nMasukkan tautan Google Docs agar guru pembimbing dapat memberi koreksi langsung.',
+            controller: _googleDocsController,
+            minLines: 2,
+          ),
 
           const SizedBox(height: 20),
 
@@ -943,13 +1121,25 @@ class _SiswaProjekTabState extends State<SiswaProjekTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '4. Dokumen / Berkas Pendukung Projek (PDF)',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-              letterSpacing: -0.2,
+          const Text.rich(
+            TextSpan(
+              text: '4. Dokumen / Berkas Pendukung Projek (PDF) ',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+                letterSpacing: -0.2,
+              ),
+              children: [
+                TextSpan(
+                  text: '* (Wajib)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFEF4444),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),

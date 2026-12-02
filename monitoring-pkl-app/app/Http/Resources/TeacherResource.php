@@ -15,6 +15,7 @@ class TeacherResource extends JsonResource
             'teacher_code' => $this->teacher_code,
             'name' => $this->name,
             'phone' => $this->phone,
+            'student_count' => $this->placements_count ?? $this->placements()->count(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
             'user' => new UserResource($this->whenLoaded('user')),

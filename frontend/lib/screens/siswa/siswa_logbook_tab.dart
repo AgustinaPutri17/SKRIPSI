@@ -255,6 +255,31 @@ class _SiswaLogbookTabState extends State<SiswaLogbookTab> {
       return;
     }
 
+    final bool hasPhoto =
+        _activityPhoto != null || (_editingJournalId != null && _existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty);
+    if (!hasPhoto) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Dokumentasi foto kegiatan wajib dilampirkan (ambil foto dari kamera atau pilih dari galeri).',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    }
+
     final selectedKdTitle = KdIndicators.titleFor(_selectedKD);
 
     final now = DateTime.now();
@@ -1001,15 +1026,16 @@ class _SiswaLogbookTabState extends State<SiswaLogbookTab> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: const Color(0xFFFEE2E2),
                         borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: const Color(0xFFFECACA)),
                       ),
                       child: const Text(
-                        'Foto Aktivitas',
+                        'Wajib',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF2563EB),
+                          color: Color(0xFFDC2626),
                         ),
                       ),
                     ),
@@ -1017,7 +1043,7 @@ class _SiswaLogbookTabState extends State<SiswaLogbookTab> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Ambil foto hasil tugas, layar pekerjaan, atau kegiatan PKL Anda (berbeda dari selfie presensi).',
+                  'Wajib melampirkan foto hasil tugas, layar pekerjaan, atau kegiatan PKL Anda (berbeda dari selfie presensi).',
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,

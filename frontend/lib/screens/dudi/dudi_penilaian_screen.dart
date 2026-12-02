@@ -775,7 +775,7 @@ class _DudiPenilaianScreenState extends State<DudiPenilaianScreen> {
 
                 // Deskripsi / Catatan per indikator
                 const Text(
-                  'Deskripsi Ketercapaian / Catatan:',
+                  'Deskripsi Ketercapaian:',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 6),
@@ -1024,7 +1024,7 @@ class _DudiPenilaianScreenState extends State<DudiPenilaianScreen> {
 
                 // Deskripsi / Catatan Indikator 3
                 const Text(
-                  'Deskripsi Ketercapaian / Catatan:',
+                  'Deskripsi Ketercapaian:',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 6),

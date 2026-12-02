@@ -24,7 +24,17 @@ class StoreJournalRequest extends FormRequest
             'end_time' => ['nullable', 'date_format:H:i', 'after:start_time'],
             'result' => ['nullable', 'string'],
             'obstacles' => ['nullable', 'string'],
-            'photo' => ['nullable', 'image', 'mimes:jpeg,jpg,png', 'max:5120'],
+            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png', 'max:5120'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'photo.required' => 'Dokumentasi foto kegiatan wajib dilampirkan.',
+            'photo.image' => 'Dokumentasi kegiatan harus berupa file gambar.',
+            'photo.mimes' => 'Format dokumentasi foto harus JPG atau PNG.',
+            'photo.max' => 'Ukuran dokumentasi foto maksimal 5 MB.',
         ];
     }
 

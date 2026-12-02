@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\JournalResource;
 use App\Http\Resources\LeaveRequestResource;
+use App\Http\Resources\PlacementResource;
 use App\Http\Resources\StudentResource;
 use App\Models\Attendance;
 use App\Models\Journal;
@@ -519,55 +520,6 @@ class TeacherController extends Controller
     }
 
     /**
-     * Teacher approves or rejects leave / sick request.
-     */
-    public function verifyLeaveRequest(Request $request, int $id): JsonResponse
-    {
-        $request->validate([
-            'status' => 'required|in:approved,rejected',
-            'note' => 'nullable|string|max:500',
-        ]);
-
-        $placementIds = $this->getTeacherPlacementIds($request);
-        $leaveRequest = LeaveRequest::with(['placement.student', 'placement.location'])
-            ->whereIn('placement_id', $placementIds)
-            ->findOrFail($id);
-
-        $leaveRequest->update([
-            'status' => $request->status,
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-            'reviewer_note' => $request->note ?? ($request->status === 'approved' ? 'Pengajuan izin/sakit disetujui.' : 'Pengajuan izin/sakit ditolak.'),
-        ]);
-
-        // Jika disetujui, otomatis sinkronkan data di tabel attendances (status = excused) untuk rentang tanggal
-        if ($request->status === 'approved') {
-            $startDate = $leaveRequest->start_date ? \Carbon\Carbon::parse($leaveRequest->start_date) : now();
-            $endDate = $leaveRequest->end_date ? \Carbon\Carbon::parse($leaveRequest->end_date) : $startDate;
-
-            $current = $startDate->copy();
-            while ($current->lte($endDate)) {
-                Attendance::updateOrCreate(
-                    [
-                        'placement_id' => $leaveRequest->placement_id,
-                        'attendance_date' => $current->toDateString(),
-                    ],
-                    [
-                        'status' => 'excused',
-                        'notes' => 'Izin/Sakit (' . $leaveRequest->type . '): ' . ($leaveRequest->reason ?? 'Disetujui guru pembimbing'),
-                    ]
-                );
-                $current->addDay();
-            }
-        }
-
-        return $this->success(
-            new LeaveRequestResource($leaveRequest->fresh(['placement.student.user', 'placement.location', 'reviewer'])),
-            $request->status === 'approved' ? 'Pengajuan izin/sakit berhasil disetujui.' : 'Pengajuan izin/sakit berhasil ditolak.'
-        );
-    }
-
-    /**
      * Get list of project submissions of students supervised by this teacher.
      */
     public function getProjects(Request $request): JsonResponse
@@ -600,7 +552,9 @@ class TeacherController extends Controller
                 'document_name' => $sub->document_name,
                 'document_size' => $sub->document_size,
                 'document_url' => $sub->document_name ? url('/api/projects/' . $sub->id . '/document') : ($sub->document_path ? asset('storage/' . $sub->document_path) : null),
+                'google_docs_url' => $sub->google_docs_url,
                 'status' => $sub->status,
+                'teacher_guidance_status' => $sub->teacher_guidance_status,
                 'submitted_at' => $sub->submitted_at?->toIso8601String(),
                 'updated_at' => $sub->updated_at?->toIso8601String(),
                 'reviews' => $sub->reviews->map(function ($r) {
@@ -652,7 +606,9 @@ class TeacherController extends Controller
             'document_name' => $sub->document_name,
             'document_size' => $sub->document_size,
             'document_url' => $sub->document_name ? url('/api/projects/' . $sub->id . '/document') : ($sub->document_path ? asset('storage/' . $sub->document_path) : null),
+            'google_docs_url' => $sub->google_docs_url,
             'status' => $sub->status,
+            'teacher_guidance_status' => $sub->teacher_guidance_status,
             'submitted_at' => $sub->submitted_at?->toIso8601String(),
             'updated_at' => $sub->updated_at?->toIso8601String(),
             'reviews' => $sub->reviews->map(function ($r) {
@@ -694,10 +650,37 @@ class TeacherController extends Controller
             'created_at' => now(),
         ]);
 
+        if (in_array($decision, ['approved', 'revision'])) {
+            $sub->teacher_guidance_status = $decision;
+            $sub->save();
+        }
+
         return $this->success([
             'submission' => $sub->fresh(['reviews.reviewer']),
             'review' => $review,
-            'message' => 'Catatan bimbingan projek berhasil dikirim ke siswa.',
+            'message' => 'Catatan dan status bimbingan projek berhasil dikirim ke siswa.',
+        ]);
+    }
+
+    /**
+     * Read-only final assessment recapitulation (50% DUDI + 50% Attendance) for teacher's students.
+     */
+    public function assessments(Request $request): JsonResponse
+    {
+        $teacher = $request->user()->teacher;
+        if (!$teacher) {
+            return $this->success(['placements' => [], 'total' => 0]);
+        }
+
+        $placements = Placement::with(['student.user', 'location', 'teacher.user', 'fieldSupervisor.user', 'assessment'])
+            ->where('teacher_id', $teacher->id)
+            ->where('status', 'active')
+            ->latest()
+            ->get();
+
+        return $this->success([
+            'placements' => PlacementResource::collection($placements),
+            'total' => $placements->count(),
         ]);
     }
 }

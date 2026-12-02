@@ -19,7 +19,7 @@ class TeacherController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Teacher::with('user');
+        $query = Teacher::with('user')->withCount('placements');
 
         if ($request->has('search')) {
             $search = $request->search;
@@ -66,7 +66,7 @@ class TeacherController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $teacher = Teacher::with('user')->findOrFail($id);
+        $teacher = Teacher::with('user')->withCount('placements')->findOrFail($id);
         return $this->success(new TeacherResource($teacher));
     }
 

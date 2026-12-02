@@ -246,6 +246,10 @@ class StudentController extends Controller
 
         $data = $request->validated();
 
+        if (!$request->hasFile('photo') && empty($journal->photo_path)) {
+            return $this->error('Dokumentasi foto kegiatan wajib dilampirkan.', 422);
+        }
+
         if ($request->hasFile('photo')) {
             $data['photo_path'] = $request->file('photo')->store('journals/' . now()->toDateString(), 'public');
         }
@@ -280,6 +284,10 @@ class StudentController extends Controller
 
         if (!$journal->isEditable()) {
             return $this->error('Jurnal tidak dapat disubmit.', 422);
+        }
+
+        if (empty($journal->photo_path)) {
+            return $this->error('Dokumentasi foto kegiatan wajib dilampirkan sebelum mengirim logbook.', 422);
         }
 
         $updateData = [
@@ -519,7 +527,7 @@ class StudentController extends Controller
 
         return $this->success(
             new LeaveRequestResource($leaveRequest->load(['placement.student', 'placement.location'])),
-            'Pengajuan izin/sakit berhasil dikirim ke Guru Pembimbing & Instruktur.',
+            'Pengajuan izin/sakit berhasil dikirim ke Pembimbing Lapangan.',
             201
         );
     }
@@ -598,6 +606,9 @@ class StudentController extends Controller
             'document' => 'nullable|file|max:15360',
             'document_name' => 'nullable|string|max:255',
             'document_size' => 'nullable|integer',
+            'google_docs_url' => 'nullable|url|max:1000',
+        ], [
+            'google_docs_url.url' => 'Format tautan Google Docs tidak valid (harus diawali http:// atau https://).',
         ]);
 
         if ($request->hasFile('document')) {
@@ -621,6 +632,11 @@ class StudentController extends Controller
         $submission->description = $validated['description'] ?? $validated['title'];
         $submission->plan = $validated['plan'] ?? null;
         $submission->result = $validated['result'] ?? null;
+        if ($request->has('google_docs_url')) {
+            $submission->google_docs_url = $request->filled('google_docs_url')
+                ? trim($request->input('google_docs_url'))
+                : null;
+        }
 
         if ($request->hasFile('document')) {
             $file = $request->file('document');
@@ -651,6 +667,10 @@ class StudentController extends Controller
         } elseif ($request->filled('document_name') && !$submission->document_path) {
             $submission->document_name = $request->input('document_name');
             $submission->document_size = $request->input('document_size', 0);
+        }
+
+        if (empty($submission->document_path)) {
+            return $this->error('Dokumen pendukung projek (PDF) wajib dilampirkan.', 422);
         }
 
         $requestedStatus = strtolower($request->input('status', 'draft'));

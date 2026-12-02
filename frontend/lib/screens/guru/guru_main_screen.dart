@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/services/teacher_service.dart';
 import 'guru_beranda_tab.dart';
-import 'guru_rekap_tab.dart';
 import 'guru_verifikasi_tab.dart';
 import 'guru_projek_tab.dart';
+import 'guru_nilai_tab.dart';
 import 'guru_profil_tab.dart';
 
 class GuruMainScreen extends StatefulWidget {
@@ -20,14 +20,13 @@ class GuruMainScreen extends StatefulWidget {
 
 class _GuruMainScreenState extends State<GuruMainScreen> {
   late int _currentIndex;
-  int _pendingLeaves = 0;
   int _pendingJournals = 0;
   Key _berandaKey = UniqueKey();
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _currentIndex = widget.initialIndex.clamp(0, 4);
     _loadBadges();
   }
 
@@ -36,7 +35,6 @@ class _GuruMainScreenState extends State<GuruMainScreen> {
       final data = await TeacherService.getDashboard();
       if (data != null && mounted) {
         setState(() {
-          _pendingLeaves = int.tryParse(data['leave_pending']?.toString() ?? '') ?? 0;
           _pendingJournals = int.tryParse(data['journals_pending']?.toString() ?? '') ?? 0;
         });
       }
@@ -57,15 +55,15 @@ class _GuruMainScreenState extends State<GuruMainScreen> {
   Widget build(BuildContext context) {
     // 5 Tab Navigasi Guru Pembimbing:
     // 0: Dashboard (Beranda)
-    // 1: Izin & Sakit (Pengajuan Izin / Sakit Siswa Bimbingan)
-    // 2: Logbook (Verifikasi Logbook Harian Siswa)
-    // 3: Projek (Pemantauan & Catatan Projek Siswa Terverifikasi DU/DI)
+    // 1: Logbook (Verifikasi & Catatan Logbook Harian Siswa)
+    // 2: Projek (Pemantauan & Bimbingan Projek Siswa)
+    // 3: Nilai (Rekapitulasi Nilai Akhir Gabungan - Read-Only)
     // 4: Profil
     final List<Widget> pages = [
       GuruBerandaTab(key: _berandaKey, onNavigateTab: _onTabTapped),
-      GuruRekapTab(onNavigateTab: _onTabTapped),
       GuruVerifikasiTab(onNavigateTab: _onTabTapped),
       GuruProjekTab(onNavigateTab: _onTabTapped),
+      GuruNilaiTab(onNavigateTab: _onTabTapped),
       const GuruProfilTab(),
     ];
 
@@ -116,27 +114,6 @@ class _GuruMainScreenState extends State<GuruMainScreen> {
               icon: Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Badge(
-                  isLabelVisible: _pendingLeaves > 0,
-                  label: Text('$_pendingLeaves', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                  backgroundColor: const Color(0xFFDC2626),
-                  child: const Icon(Icons.medical_services_outlined, size: 22),
-                ),
-              ),
-              activeIcon: Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Badge(
-                  isLabelVisible: _pendingLeaves > 0,
-                  label: Text('$_pendingLeaves', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                  backgroundColor: const Color(0xFFDC2626),
-                  child: const Icon(Icons.medical_services_rounded, size: 22),
-                ),
-              ),
-              label: 'Izin & Sakit',
-            ),
-            BottomNavigationBarItem(
-              icon: Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Badge(
                   isLabelVisible: _pendingJournals > 0,
                   label: Text('$_pendingJournals', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                   backgroundColor: const Color(0xFFDC2626),
@@ -164,6 +141,17 @@ class _GuruMainScreenState extends State<GuruMainScreen> {
                 child: Icon(Icons.assignment_rounded, size: 22),
               ),
               label: 'Projek',
+            ),
+            const BottomNavigationBarItem(
+              icon: Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Icon(Icons.assessment_outlined, size: 22),
+              ),
+              activeIcon: Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Icon(Icons.assessment_rounded, size: 22),
+              ),
+              label: 'Nilai',
             ),
             const BottomNavigationBarItem(
               icon: Padding(

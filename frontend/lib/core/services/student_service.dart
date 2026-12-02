@@ -148,11 +148,11 @@ class StudentService {
   /// Deskripsi: Mengambil riwayat daftar presensi kehadiran siswa.
   /// Digunakan pada Beranda untuk menghitung persentase "Hadir: 96%"
   /// ============================================================================
-  static Future<Map<String, dynamic>?> getAttendances({int page = 1}) async {
+  static Future<Map<String, dynamic>?> getAttendances({int page = 1, int perPage = 100}) async {
     try {
-      final url = Uri.parse('${AuthService.baseUrl}/student/attendances?page=$page');
+      final url = Uri.parse('${AuthService.baseUrl}/student/attendances?page=$page&per_page=$perPage');
       final headers = await _getHeaders();
-      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 5));
+      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 12));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body);
@@ -580,6 +580,7 @@ class StudentService {
     Uint8List? fileBytes,
     String? documentName,
     int? documentSize,
+    String? googleDocsUrl,
     bool submitImmediately = true,
   }) async {
     final status = submitImmediately ? 'pending' : 'draft';
@@ -594,6 +595,9 @@ class StudentService {
     if (result != null && result.isNotEmpty) payload['result'] = result;
     if (documentName != null && documentName.isNotEmpty) payload['document_name'] = documentName;
     if (documentSize != null && documentSize > 0) payload['document_size'] = documentSize;
+    if (googleDocsUrl != null) {
+      payload['google_docs_url'] = googleDocsUrl.trim().isNotEmpty ? googleDocsUrl.trim() : null;
+    }
 
     final token = await AuthService.getToken();
     final url = Uri.parse('${AuthService.baseUrl}/student/projects');
@@ -614,6 +618,9 @@ class StudentService {
         if (result != null && result.isNotEmpty) request.fields['result'] = result;
         if (documentName != null && documentName.isNotEmpty) {
           request.fields['document_name'] = documentName;
+        }
+        if (googleDocsUrl != null && googleDocsUrl.trim().isNotEmpty) {
+          request.fields['google_docs_url'] = googleDocsUrl.trim();
         }
 
         List<int>? bytes = fileBytes;

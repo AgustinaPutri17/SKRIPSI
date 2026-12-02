@@ -1320,9 +1320,9 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Daftar Jurnal Aktivitas (${_logbooks.length} Data Disetujui)',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+              const Text(
+                'Daftar Jurnal',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
               ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF2563EB)),
@@ -1405,31 +1405,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
     final desc = item['description']?.toString() ?? '-';
     final result = item['result']?.toString();
     final photoUrl = item['photo_url']?.toString();
-    final status = (item['status'] ?? 'draft').toString();
     final reviewNote = item['verification_note']?.toString() ?? item['verification_comment']?.toString();
-
-    // Status styling
-    Color statusBg = const Color(0xFFF1F5F9);
-    Color statusText = const Color(0xFF64748B);
-    String statusLabel = 'Draft';
-    IconData statusIcon = Icons.edit_note_rounded;
-
-    if (status == 'approved') {
-      statusBg = const Color(0xFFDCFCE7);
-      statusText = const Color(0xFF15803D);
-      statusLabel = 'Disetujui';
-      statusIcon = Icons.verified_rounded;
-    } else if (status == 'submitted') {
-      statusBg = const Color(0xFFFEF3C7);
-      statusText = const Color(0xFFB45309);
-      statusLabel = 'Menunggu';
-      statusIcon = Icons.hourglass_top_rounded;
-    } else if (status == 'rejected') {
-      statusBg = const Color(0xFFFEE2E2);
-      statusText = const Color(0xFFB91C1C);
-      statusLabel = 'Revisi';
-      statusIcon = Icons.assignment_late_outlined;
-    }
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1475,24 +1451,6 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(statusIcon, size: 12, color: statusText),
-                    const SizedBox(width: 4),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: statusText),
                     ),
                   ],
                 ),
@@ -1723,34 +1681,13 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
           const SizedBox(height: 16),
 
           // 3. TABEL REKAPITULASI NILAI SISWA
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Tabel Nilai & Kehadiran Siswa',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                ),
-                child: Text(
-                  '$_totalSiswa Siswa Terhitung',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
-                  ),
-                ),
-              ),
-            ],
+          const Text(
+            'Tabel Nilai & Kehadiran Siswa',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 10),
 
@@ -1786,7 +1723,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                         flex: 5,
                         child: Text(
                           'Nama Siswa / DUDI',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                         ),
                       ),
                       Expanded(
@@ -1794,7 +1731,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                         child: Text(
                           'DU/DI (50%)',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                         ),
                       ),
                       Expanded(
@@ -1802,7 +1739,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                         child: Text(
                           'Hadir (50%)',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0D9488)),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                         ),
                       ),
                       Expanded(
@@ -1810,7 +1747,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                         child: Text(
                           'Nilai Akhir',
                           textAlign: TextAlign.right,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                         ),
                       ),
                     ],
@@ -1887,7 +1824,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF2563EB),
+                            color: Color(0xFF0F172A),
                           ),
                         ),
                       ),
@@ -1899,7 +1836,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF0D9488),
+                            color: Color(0xFF0F172A),
                           ),
                         ),
                       ),
@@ -1914,7 +1851,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w900,
-                                color: Color(0xFF16A34A),
+                                color: Color(0xFF0F172A),
                               ),
                             ),
                             const Text(
@@ -2030,40 +1967,23 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
                   style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Hadir: ${s.hariHadir}/${s.totalHariWajib} Hari (${s.nilaiKehadiran.toStringAsFixed(0)}%)',
-                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
-                      ),
+                InkWell(
+                  onTap: () => _confirmDeleteGrade(s),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                    const SizedBox(width: 6),
-                    InkWell(
-                      onTap: () => _confirmDeleteGrade(s),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.delete_outline_rounded, size: 11, color: Color(0xFFDC2626)),
-                            SizedBox(width: 2),
-                            Text('Hapus', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
-                          ],
-                        ),
-                      ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.delete_outline_rounded, size: 11, color: Color(0xFFDC2626)),
+                        SizedBox(width: 2),
+                        Text('Hapus', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -2073,10 +1993,10 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
             child: Text(
               nilaiDudiText,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: s.nilaiDudi != null ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                color: Color(0xFF0F172A),
               ),
             ),
           ),
@@ -2088,7 +2008,7 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF0D9488),
+                color: Color(0xFF0F172A),
               ),
             ),
           ),
@@ -2097,10 +2017,10 @@ class _AdminRekapTabState extends State<AdminRekapTab> {
             child: Text(
               nilaiTotalText,
               textAlign: TextAlign.right,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
-                color: s.nilaiTotal != null ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+                color: Color(0xFF0F172A),
               ),
             ),
           ),

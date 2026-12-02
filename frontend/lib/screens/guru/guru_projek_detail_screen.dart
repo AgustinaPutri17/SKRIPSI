@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/teacher_service.dart';
 import '../../widgets/smart_pkl_header.dart';
@@ -31,6 +32,7 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
 
   final TextEditingController _noteController = TextEditingController();
   bool _isSubmittingNote = false;
+  String _selectedGuidanceStatus = 'approved'; // 'approved' atau 'revision'
 
   @override
   void initState() {
@@ -75,6 +77,10 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
             _project = detail;
             final rawReviews = detail['reviews'] as List<dynamic>? ?? [];
             _reviews = rawReviews.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+            final gs = detail['teacher_guidance_status']?.toString();
+            if (gs == 'approved' || gs == 'revision') {
+              _selectedGuidanceStatus = gs!;
+            }
           });
         }
       }
@@ -82,6 +88,36 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
 
     if (mounted) {
       setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _openGoogleDocs(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || (!uri.isScheme('http') && !uri.isScheme('https'))) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tautan Google Docs tidak valid.'),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuka tautan Google Docs: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -114,6 +150,7 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
     final res = await TeacherService.addProjectNote(
       projectId: projectId,
       note: note,
+      decision: _selectedGuidanceStatus,
     );
 
     if (!mounted) return;
@@ -190,6 +227,8 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
     final projectResult = _project?['result']?.toString() ?? '';
     final docName = _project?['document_name']?.toString();
     final docSize = _project?['document_size'] as int? ?? 0;
+    final googleDocsUrl = _project?['google_docs_url']?.toString();
+    final teacherGuidanceStatus = _project?['teacher_guidance_status']?.toString();
     final status = _project?['status']?.toString() ?? 'pending';
 
     return Scaffold(
@@ -479,6 +518,86 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
                         const SizedBox(height: 12),
                       ],
 
+                      // Section 5: Tautan Google Docs (Bimbingan & Koreksi Langsung)
+                      if (googleDocsUrl != null && googleDocsUrl.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.cardBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Tautan Google Docs Laporan',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Buka tautan berikut untuk memberikan koreksi atau komentar langsung pada dokumen siswa di Google Docs.',
+                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.description_rounded, color: Color(0xFF2563EB), size: 20),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        googleDocsUrl,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF1E3A8A),
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 40,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _openGoogleDocs(googleDocsUrl),
+                                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                                  label: const Text(
+                                    'Buka di Google Docs / Browser',
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF2563EB),
+                                    side: const BorderSide(color: Color(0xFF2563EB)),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
                       // FORM INPUT CATATAN GURU PEMBIMBING
                       Container(
                         padding: const EdgeInsets.all(16),
@@ -515,8 +634,135 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
                             ),
                             const SizedBox(height: 6),
                             const Text(
-                              'Catatan ini akan dikirimkan dan langsung dapat dibaca oleh siswa pada halaman projeknya.',
+                              'Pilih status bimbingan dan tuliskan catatan arahan agar dapat dibaca langsung oleh siswa.',
                               style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            ),
+                            if (teacherGuidanceStatus != null && teacherGuidanceStatus.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: teacherGuidanceStatus == 'approved'
+                                      ? const Color(0xFFDCFCE7)
+                                      : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  teacherGuidanceStatus == 'approved'
+                                      ? 'Status Bimbingan Saat Ini: Disetujui'
+                                      : 'Status Bimbingan Saat Ini: Perlu Revisi',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: teacherGuidanceStatus == 'approved'
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Status Bimbingan Guru',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF334155),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() => _selectedGuidanceStatus = 'revision'),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: _selectedGuidanceStatus == 'revision'
+                                            ? const Color(0xFFFEF3C7)
+                                            : const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: _selectedGuidanceStatus == 'revision'
+                                              ? const Color(0xFFD97706)
+                                              : const Color(0xFFE2E8F0),
+                                          width: 1.3,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.edit_note_rounded,
+                                            size: 16,
+                                            color: _selectedGuidanceStatus == 'revision'
+                                                ? const Color(0xFFB45309)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Perlu Revisi',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: _selectedGuidanceStatus == 'revision'
+                                                  ? const Color(0xFFB45309)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() => _selectedGuidanceStatus = 'approved'),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: _selectedGuidanceStatus == 'approved'
+                                            ? const Color(0xFFDCFCE7)
+                                            : const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: _selectedGuidanceStatus == 'approved'
+                                              ? const Color(0xFF16A34A)
+                                              : const Color(0xFFE2E8F0),
+                                          width: 1.3,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 16,
+                                            color: _selectedGuidanceStatus == 'approved'
+                                                ? const Color(0xFF15803D)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Disetujui',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: _selectedGuidanceStatus == 'approved'
+                                                  ? const Color(0xFF15803D)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 12),
                             TextField(
@@ -643,6 +889,26 @@ class _GuruProjekDetailScreenState extends State<GuruProjekDetailScreen> {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
+                                          if (r['decision'] == 'approved' || r['decision'] == 'revision')
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: r['decision'] == 'approved'
+                                                    ? const Color(0xFFDCFCE7)
+                                                    : const Color(0xFFFEF3C7),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                r['decision'] == 'approved' ? 'Disetujui' : 'Perlu Revisi',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: r['decision'] == 'approved'
+                                                      ? const Color(0xFF15803D)
+                                                      : const Color(0xFFB45309),
+                                                ),
+                                              ),
+                                            ),
                                         ],
                                       ),
                                       if (r['note'] != null && r['note'].toString().isNotEmpty) ...[

@@ -238,14 +238,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logbooks/{id}/reject', [TeacherController::class, 'rejectJournal']);
         Route::post('/logbooks/{id}/comment', [TeacherController::class, 'addComment']);
 
-        // Leave Requests (Izin & Sakit)
+        // Leave Requests (Izin & Sakit - Read-only monitoring for Teacher)
         Route::get('/leave-requests', [TeacherController::class, 'leaveRequests']);
-        Route::post('/leave-requests/{id}/verify', [TeacherController::class, 'verifyLeaveRequest']);
 
         // Projects (Monitoring & Notes by Teacher)
         Route::get('/projects', [TeacherController::class, 'getProjects']);
         Route::get('/projects/{id}', [TeacherController::class, 'showProject']);
         Route::post('/projects/{id}/review', [TeacherController::class, 'reviewProject']);
+
+        // Assessments (Read-only Combined Score Recapitulation for Teacher)
+        Route::get('/assessments', [TeacherController::class, 'assessments']);
     });
 
     // ── Field Supervisor routes ───────────────
@@ -273,6 +275,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/logbooks/{id}', [SupervisorController::class, 'showJournal']);
         Route::post('/logbooks/{id}/approve', [SupervisorController::class, 'approveJournal']);
         Route::post('/logbooks/{id}/reject', [SupervisorController::class, 'rejectJournal']);
+        Route::post('/logbooks/{id}/comment', [SupervisorController::class, 'addComment']);
+
+        // Leave Requests (Izin & Sakit - Verification by Field Supervisor)
+        Route::get('/leave-requests', [SupervisorController::class, 'leaveRequests']);
+        Route::post('/leave-requests/{id}/verify', [SupervisorController::class, 'verifyLeaveRequest']);
 
         Route::get('/attendances', [SupervisorController::class, 'attendances']);
     });

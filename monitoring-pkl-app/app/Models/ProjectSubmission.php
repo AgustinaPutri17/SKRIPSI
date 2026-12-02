@@ -20,7 +20,9 @@ class ProjectSubmission extends Model
         'document_path',
         'document_name',
         'document_size',
+        'google_docs_url',
         'status',
+        'teacher_guidance_status',
         'submitted_at',
     ];
 

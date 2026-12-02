@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/teacher_service.dart';
 import '../../widgets/smart_pkl_header.dart';
+import 'guru_izin_screen.dart';
 
 /// ==============================================================================
 /// DASHBOARD / BERANDA GURU PEMBIMBING (SMART PKL)
@@ -404,7 +405,6 @@ class _GuruBerandaTabState extends State<GuruBerandaTab> {
           iconBg: const Color(0xFFEFF6FF),
           iconColor: const Color(0xFF2563EB),
           subtitleColor: const Color(0xFF2563EB),
-          onTap: () => widget.onNavigateTab?.call(1),
         ),
 
         // 2. Rata-rata Hadir (Diselaraskan dengan Siswa: person_rounded hijau)
@@ -429,7 +429,7 @@ class _GuruBerandaTabState extends State<GuruBerandaTab> {
           iconBg: const Color(0xFFFEF3C7),
           iconColor: const Color(0xFFD97706),
           subtitleColor: const Color(0xFFD97706),
-          onTap: () => widget.onNavigateTab?.call(2), // Tab Logbook
+          onTap: () => widget.onNavigateTab?.call(1), // Tab Logbook
         ),
 
         // 4. Izin & Sakit (Diselaraskan dengan Siswa: medical_services_rounded)
@@ -442,7 +442,12 @@ class _GuruBerandaTabState extends State<GuruBerandaTab> {
           iconBg: const Color(0xFFF3E8FF),
           iconColor: const Color(0xFF9333EA),
           subtitleColor: const Color(0xFF9333EA),
-          onTap: () => widget.onNavigateTab?.call(1), // Tab Izin & Sakit
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const GuruIzinScreen()),
+            );
+          },
         ),
       ],
     );
@@ -716,7 +721,7 @@ class _GuruBerandaTabState extends State<GuruBerandaTab> {
               ),
             ),
             InkWell(
-              onTap: () => widget.onNavigateTab?.call(2), // Tab Logbook
+              onTap: () => widget.onNavigateTab?.call(1), // Tab Logbook
               child: const Text(
                 'Lihat Semua',
                 style: TextStyle(

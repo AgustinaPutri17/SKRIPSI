@@ -30,6 +30,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
   List<dynamic> _periods = [];
   List<dynamic> _fieldSupervisors = [];
   final Map<dynamic, int> _placementCountMap = {};
+  final Map<String, int> _teacherPlacementCountMap = {};
 
   // Initial demo fallback data matching screenshot & database seeders
   final List<Map<String, dynamic>> _demoStudents = [
@@ -319,10 +320,16 @@ class AdminMasterTabState extends State<AdminMasterTab> {
           _placements = _demoPlacements;
         }
         _placementCountMap.clear();
+        _teacherPlacementCountMap.clear();
         for (final p in _placements) {
           final locId = p['location_id'] ?? (p['location'] != null ? p['location']['id'] : null);
           if (locId != null) {
             _placementCountMap[locId] = (_placementCountMap[locId] ?? 0) + 1;
+          }
+          final teacherId = p['teacher_id'] ?? (p['teacher'] != null ? p['teacher']['id'] : null);
+          if (teacherId != null) {
+            final tKey = teacherId.toString();
+            _teacherPlacementCountMap[tKey] = (_teacherPlacementCountMap[tKey] ?? 0) + 1;
           }
         }
       } catch (_) {
@@ -619,7 +626,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
           value: 3,
           child: Row(
             children: [
-              Icon(Icons.assignment_ind_outlined, size: 18, color: Color(0xFF0D9488)),
+              Icon(Icons.assignment_ind_outlined, size: 18, color: Color(0xFF2563EB)),
               SizedBox(width: 10),
               Text('Tambah Penempatan PKL', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ],
@@ -881,7 +888,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF64748B)),
+                        const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF2563EB)),
                         const SizedBox(width: 8),
                         const Text(
                           'Password: ********',
@@ -1046,7 +1053,9 @@ class AdminMasterTabState extends State<AdminMasterTab> {
         final name = item['name'] ?? 'Guru';
         final department = item['department'] ?? 'Rekayasa Perangkat Lunak';
         final username = item['username'] ?? (item['user']?['username'] ?? 'budi_santoso');
-        final studentCount = item['student_count'] ?? 8;
+        final int studentCount = _teacherPlacementCountMap[id.toString()] ??
+            int.tryParse(item['student_count']?.toString() ?? '') ??
+            0;
         final userId = item['user_id'] ?? (item['user']?['id'] ?? id);
 
         return Container(
@@ -1075,12 +1084,12 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEF2FF),
+                          color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFC7D2FE)),
+                          border: Border.all(color: const Color(0xFFBFDBFE)),
                         ),
                         child: const Center(
-                          child: Icon(Icons.assignment_ind_rounded, size: 24, color: Color(0xFF4F46E5)),
+                          child: Icon(Icons.assignment_ind_rounded, size: 24, color: Color(0xFF2563EB)),
                         ),
                       ),
                       Positioned(
@@ -1127,7 +1136,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
               ),
               const SizedBox(height: 12),
 
-              // Info Box (Matching Screenshot 3)
+              // Info Box (Diselaraskan dengan Data Master Siswa: Username Akun, Password, Beban Bimbingan)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -1139,44 +1148,31 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                 child: Column(
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.alternate_email_rounded, size: 14, color: Color(0xFF64748B)),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Akun Login\n@$username',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                height: 1.3,
-                                color: Color(0xFF334155),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        const Icon(Icons.alternate_email_rounded, size: 16, color: Color(0xFF2563EB)),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Username Akun: ',
+                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                         ),
-                        Row(
-                          children: [
-                            const Icon(Icons.people_alt_rounded, size: 14, color: Color(0xFF2563EB)),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Beban Bimbingan\n$studentCount Siswa',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                height: 1.3,
-                                color: Color(0xFF0F172A),
-                                fontWeight: FontWeight.w700,
-                              ),
+                        Expanded(
+                          child: Text(
+                            username,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E293B),
                             ),
-                          ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF64748B)),
+                        const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF2563EB)),
                         const SizedBox(width: 8),
                         const Text(
                           'Password: ********',
@@ -1207,6 +1203,29 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                 ),
                               ],
                             ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.people_alt_rounded, size: 16, color: Color(0xFF2563EB)),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Beban Bimbingan: ',
+                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '$studentCount Siswa',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E293B),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -1470,40 +1489,56 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                             child: Divider(height: 1, color: Color(0xFFF1F5F9)),
                           ),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.alternate_email_rounded, size: 14, color: Color(0xFF64748B)),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Akun Login\n@$username',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      height: 1.3,
-                                      color: Color(0xFF334155),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                              const Icon(Icons.alternate_email_rounded, size: 16, color: Color(0xFF2563EB)),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Username Akun: ',
+                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                               ),
-                              if (phone.isNotEmpty)
-                                Row(
-                                  children: [
-                                    const Icon(Icons.phone_outlined, size: 14, color: Color(0xFF64748B)),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      phone,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                                    ),
-                                  ],
+                              Expanded(
+                                child: Text(
+                                  username,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                              ),
                             ],
                           ),
+                          if (phone.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Icon(Icons.phone_outlined, size: 16, color: Color(0xFF2563EB)),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'No. HP: ',
+                                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    phone,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF64748B)),
+                              const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF2563EB)),
                               const SizedBox(width: 8),
                               const Text(
                                 'Password: ********',
@@ -3440,7 +3475,6 @@ class AdminMasterTabState extends State<AdminMasterTab> {
   }
 
   Widget _buildPlacementCard(dynamic item) {
-    final id = item['id'] ?? 0;
     final student = item['student'] as Map<String, dynamic>? ?? {};
     final loc = item['location'] as Map<String, dynamic>? ?? {};
     final teacher = item['teacher'] as Map<String, dynamic>? ?? {};
@@ -3459,13 +3493,6 @@ class AdminMasterTabState extends State<AdminMasterTab> {
     final periodName = (period['name'] ?? 'Periode PKL').toString();
     final startDate = (item['start_date'] ?? '-').toString();
     final endDate = (item['end_date'] ?? '-').toString();
-    final status = (item['status'] ?? 'active').toString();
-
-    // Status visual colors: hanya Aktif dan Nonaktif
-    final bool isActive = status == 'active';
-    final Color statusBgColor = isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9);
-    final Color statusTextColor = isActive ? const Color(0xFF166534) : const Color(0xFF64748B);
-    final String statusLabel = isActive ? 'Aktif' : 'Nonaktif';
 
     return Container(
       decoration: BoxDecoration(
@@ -3484,19 +3511,19 @@ class AdminMasterTabState extends State<AdminMasterTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Student Avatar, Name, NIS, Status Badge
+          // Header: Student Avatar (biru seragam dengan Siswa), Name, NIS
           Row(
             children: [
               Container(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDFA),
+                  color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF99F6E4)),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
                 child: const Center(
-                  child: Icon(Icons.person_pin_circle_rounded, size: 24, color: Color(0xFF0D9488)),
+                  child: Icon(Icons.person_pin_circle_rounded, size: 24, color: Color(0xFF2563EB)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -3521,35 +3548,6 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         fontSize: 11,
                         color: Color(0xFF64748B),
                         fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusBgColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: statusTextColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: statusTextColor,
                       ),
                     ),
                   ],
@@ -3643,7 +3641,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.assignment_ind_outlined, size: 14, color: Color(0xFF0D9488)),
+                              Icon(Icons.assignment_ind_outlined, size: 14, color: Color(0xFF2563EB)),
                               SizedBox(width: 4),
                               Text(
                                 'Pembimbing DU/DI:',
@@ -3694,10 +3692,42 @@ class AdminMasterTabState extends State<AdminMasterTab> {
           ),
           const SizedBox(height: 12),
 
-          // Actions: Hapus & Edit Penempatan
-          _buildCardActionButtons(
-            onDelete: () => _confirmDeletePenempatan(id, studentName, locName),
-            onEdit: () => _showEditPenempatanModal(item),
+          // Action: Hanya Edit Penempatan (tanpa tombol Hapus)
+          SizedBox(
+            width: double.infinity,
+            child: InkWell(
+              onTap: () => _showEditPenempatanModal(item),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2563EB),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.edit_note_rounded, size: 18, color: Colors.white),
+                    SizedBox(width: 6),
+                    Text(
+                      'Edit',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -3710,10 +3740,21 @@ class AdminMasterTabState extends State<AdminMasterTab> {
     int? selectedLocationId = _locations.isNotEmpty ? _locations.first['id'] as int? : null;
     int? selectedTeacherId = _teachers.isNotEmpty ? _teachers.first['id'] as int? : null;
     int? selectedSupervisorId;
-    int? selectedPeriodId = _periods.isNotEmpty ? _periods.first['id'] as int? : null;
 
-    DateTime startDate = DateTime.now();
-    DateTime endDate = DateTime.now().add(const Duration(days: 90));
+    final activePeriod = _periods.cast<dynamic>().firstWhere(
+      (p) => (p['status'] ?? '').toString().toLowerCase() == 'active' || p['is_active'] == true,
+      orElse: () => _periods.isNotEmpty ? _periods.first : null,
+    );
+    int? selectedPeriodId = activePeriod != null ? activePeriod['id'] as int? : null;
+    final String activePeriodName = activePeriod != null
+        ? (activePeriod['name'] ?? 'Periode PKL Aktif').toString()
+        : 'Belum ada periode aktif';
+    final String activePeriodRange = activePeriod != null
+        ? '${activePeriod['start_date'] ?? '-'} s/d ${activePeriod['end_date'] ?? '-'}'
+        : 'Aktifkan periode pada tab Periode PKL';
+
+    DateTime startDate = DateTime.tryParse((activePeriod?['start_date'] ?? '').toString()) ?? DateTime.now();
+    DateTime endDate = DateTime.tryParse((activePeriod?['end_date'] ?? '').toString()) ?? DateTime.now().add(const Duration(days: 90));
     String status = 'active';
 
     final messenger = ScaffoldMessenger.of(context);
@@ -3818,7 +3859,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0D9488), width: 1.5),
+                        borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
                       ),
                     ),
                     onChanged: (val) => setDialogState(() => searchQuery = val),
@@ -3849,11 +3890,11 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         icon: Icon(
                           allFilteredSelected ? Icons.deselect_rounded : Icons.select_all_rounded,
                           size: 18,
-                          color: const Color(0xFF0D9488),
+                          color: const Color(0xFF2563EB),
                         ),
                         label: Text(
                           allFilteredSelected ? 'Batalkan Semua' : 'Pilih Semua (${filteredStudents.length})',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0D9488)),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
                         ),
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -3896,7 +3937,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
 
                               return CheckboxListTile(
                                 value: isSelected,
-                                activeColor: const Color(0xFF0D9488),
+                                activeColor: const Color(0xFF2563EB),
                                 dense: true,
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                                 title: Text(
@@ -3904,7 +3945,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                   style: TextStyle(
                                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                                     fontSize: 13,
-                                    color: isSelected ? const Color(0xFF0D9488) : const Color(0xFF1E293B),
+                                    color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF1E293B),
                                   ),
                                 ),
                                 subtitle: Text(
@@ -3935,7 +3976,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         parentSetState(() {});
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -3969,7 +4010,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).padding.bottom + 20,
               left: 20,
               right: 20,
               top: 20,
@@ -3992,10 +4033,10 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFCCFBF1),
+                          color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.assignment_ind_rounded, size: 20, color: Color(0xFF0D9488)),
+                        child: const Icon(Icons.assignment_ind_rounded, size: 20, color: Color(0xFF2563EB)),
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
@@ -4037,12 +4078,12 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFCCFBF1),
+                            color: const Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             '${selectedStudentIds.length} Siswa Terpilih',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0F766E)),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
                           ),
                         ),
                     ],
@@ -4057,10 +4098,10 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: selectedStudentIds.isNotEmpty ? const Color(0xFF0D9488) : const Color(0xFFE2E8F0),
+                          color: selectedStudentIds.isNotEmpty ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0),
                           width: selectedStudentIds.isNotEmpty ? 1.5 : 1.0,
                         ),
-                        color: selectedStudentIds.isNotEmpty ? const Color(0xFFF0FDFA) : Colors.white,
+                        color: selectedStudentIds.isNotEmpty ? const Color(0xFFEFF6FF) : Colors.white,
                       ),
                       child: selectedStudentIds.isEmpty
                           ? const Row(
@@ -4083,15 +4124,15 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF0D9488)),
+                                    const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF2563EB)),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
                                         '${selectedStudentIds.length} siswa akan ditempatkan bersama',
-                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F766E)),
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1D4ED8)),
                                       ),
                                     ),
-                                    const Text('Ubah', style: TextStyle(fontSize: 12, color: Color(0xFF0D9488), fontWeight: FontWeight.w600)),
+                                    const Text('Ubah', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
@@ -4107,14 +4148,14 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: const Color(0xFF99F6E4)),
+                                          border: Border.all(color: const Color(0xFFBFDBFE)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Text(
                                               name,
-                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF134E4A)),
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF1E3A8A)),
                                             ),
                                             const SizedBox(width: 4),
                                             InkWell(
@@ -4123,7 +4164,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                                   selectedStudentIds.remove(sid);
                                                 });
                                               },
-                                              child: const Icon(Icons.close_rounded, size: 12, color: Color(0xFF0F766E)),
+                                              child: const Icon(Icons.close_rounded, size: 12, color: Color(0xFF2563EB)),
                                             ),
                                           ],
                                         ),
@@ -4255,39 +4296,58 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                   ),
                   const SizedBox(height: 14),
 
-                  // 5. Periode PKL
-                  const Text('Pilih Periode PKL *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+                  // 5. Periode PKL Aktif (Otomatis menggunakan periode yang sedang aktif)
+                  const Text('Periode PKL Aktif', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
                   const SizedBox(height: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                     decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
                     ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        isExpanded: true,
-                        value: selectedPeriodId ?? (_periods.isNotEmpty ? _periods.first['id'] as int? : 1),
-                        hint: const Text('Pilih Periode', style: TextStyle(fontSize: 13)),
-                        items: _periods.isNotEmpty
-                            ? _periods.map<DropdownMenuItem<int>>((p) {
-                                final id = p['id'] as int;
-                                final name = (p['name'] ?? 'Periode PKL').toString();
-                                return DropdownMenuItem<int>(
-                                  value: id,
-                                  child: Text(name, style: const TextStyle(fontSize: 13)),
-                                );
-                              }).toList()
-                            : [
-                                const DropdownMenuItem<int>(
-                                  value: 1,
-                                  child: Text('Periode PKL Genap 2024/2025', style: TextStyle(fontSize: 13)),
-                                ),
-                              ],
-                        onChanged: (val) {
-                          setModalState(() => selectedPeriodId = val);
-                        },
-                      ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.date_range_rounded, size: 16, color: Color(0xFF2563EB)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                activePeriodName,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                activePeriodRange,
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (activePeriod != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                            ),
+                            child: const Text(
+                              'Aktif',
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -4358,7 +4418,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF0D9488)),
+                                    const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF2563EB)),
                                     const SizedBox(width: 8),
                                     Text(endStr, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                   ],
@@ -4448,7 +4508,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
+                        backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -4707,11 +4767,11 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFF0D9488)),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF0D9488)),
+                                    const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF2563EB)),
                                     const SizedBox(width: 8),
                                     Text(endStr, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                   ],
@@ -4804,48 +4864,6 @@ class AdminMasterTabState extends State<AdminMasterTab> {
     );
   }
 
-  // ── KONFIRMASI HAPUS PENEMPATAN ──
-  void _confirmDeletePenempatan(int id, String studentName, String dudiName) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Data Penempatan', style: TextStyle(fontWeight: FontWeight.w700)),
-        content: Text(
-          'Apakah Anda yakin ingin menghapus data penempatan siswa "$studentName" di "$dudiName"? Data penempatan ini akan dihapus permanen dari sistem.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final messenger = ScaffoldMessenger.of(context);
-              // ========================================================================
-              // PANGGILAN API BACKEND: 4.8 Master Data Penempatan Siswa (DELETE)
-              // Endpoint: DELETE /api/admin/placements/{id}
-              // Controller: App\Http\Controllers\Api\Admin\PlacementController@destroy
-              // Deskripsi: Menghapus data penempatan siswa secara permanen
-              // ========================================================================
-              final res = await AdminService.deletePlacement(id);
-              if (!mounted) return;
-              if (res['success'] == true) {
-                await _fetchData();
-                messenger.showSnackBar(
-                  SnackBar(content: Text(res['message'] ?? 'Data penempatan berhasil dihapus!'), backgroundColor: Colors.green),
-                );
-              } else {
-                messenger.showSnackBar(
-                  SnackBar(content: Text(res['message'] ?? 'Gagal menghapus penempatan.'), backgroundColor: Colors.red),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showFilterBottomSheet() {
     showModalBottomSheet(
       context: context,
@@ -4883,7 +4901,7 @@ class AdminMasterTabState extends State<AdminMasterTab> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.assignment_ind_outlined, color: Color(0xFF0D9488)),
+              leading: const Icon(Icons.assignment_ind_outlined, color: Color(0xFF2563EB)),
               title: const Text('Penempatan Siswa PKL'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -5047,6 +5065,40 @@ class AdminMasterTabState extends State<AdminMasterTab> {
           const SizedBox(height: 12),
           Row(
             children: [
+              // Tombol Hapus di sebelah kiri (Seragam dengan Data Master lainnya)
+              Expanded(
+                flex: isActive ? 0 : 1,
+                child: InkWell(
+                  onTap: () => _confirmDeletePeriode(id, name, isActive),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                        SizedBox(width: 6),
+                        Text(
+                          'Hapus',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFDC2626),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+
               if (isActive) ...[
                 const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)),
                 const SizedBox(width: 6),
@@ -5056,39 +5108,48 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                     style: TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
                   ),
                 ),
-                const SizedBox(width: 8),
-              ] else ...[
-                const Spacer(),
-                ElevatedButton.icon(
-                  onPressed: () => _confirmActivatePeriode(id, name),
-                  icon: const Icon(Icons.stars_rounded, size: 16),
-                  label: const Text('Jadikan Periode Aktif'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => _confirmDeletePeriode(id, name, isActive),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEE2E2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+              ] else
+                // Tombol Jadikan Periode Aktif di sebelah kanan
+                Expanded(
+                  flex: 2,
+                  child: InkWell(
+                    onTap: () => _confirmActivatePeriode(id, name),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB),
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.stars_rounded, size: 17, color: Colors.white),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Jadikan Periode Aktif',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
                   ),
                 ),
-              ),
             ],
           ),
         ],
@@ -5332,11 +5393,11 @@ class AdminMasterTabState extends State<AdminMasterTab> {
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFF0D9488)),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF0D9488)),
+                                    const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF2563EB)),
                                     const SizedBox(width: 8),
                                     Text(endStr, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                   ],

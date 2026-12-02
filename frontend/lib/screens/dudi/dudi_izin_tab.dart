@@ -1,29 +1,31 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_service.dart';
-import '../../core/services/teacher_service.dart';
+import '../../core/services/supervisor_service.dart';
 import '../../widgets/smart_pkl_header.dart';
 import '../../widgets/status_pill.dart';
 
 /// ==============================================================================
-/// TAB IZIN & SAKIT GURU PEMBIMBING (SMART PKL)
+/// TAB IZIN & SAKIT PEMBIMBING LAPANGAN DU/DI (SMART PKL)
 ///
 /// Halaman khusus untuk memantau, memverifikasi, menyetujui atau menolak
 /// pengajuan Izin dan Sakit seluruh siswa bimbingan PKL.
 /// ==============================================================================
-class GuruRekapTab extends StatefulWidget {
+class DudiIzinTab extends StatefulWidget {
   final Function(int)? onNavigateTab;
+  final VoidCallback? onVerified;
 
-  const GuruRekapTab({
+  const DudiIzinTab({
     super.key,
     this.onNavigateTab,
+    this.onVerified,
   });
 
   @override
-  State<GuruRekapTab> createState() => _GuruRekapTabState();
+  State<DudiIzinTab> createState() => _DudiIzinTabState();
 }
 
-class _GuruRekapTabState extends State<GuruRekapTab> {
+class _DudiIzinTabState extends State<DudiIzinTab> {
   bool _isLoading = true;
   String _filterStatus = 'all'; // 'all', 'pending', 'approved', 'rejected'
   List<Map<String, dynamic>> _leaveRequests = [];
@@ -39,7 +41,7 @@ class _GuruRekapTabState extends State<GuruRekapTab> {
     setState(() => _isLoading = true);
 
     try {
-      final list = await TeacherService.getLeaveRequests();
+      final list = await SupervisorService.getLeaveRequests();
       if (mounted) {
         setState(() {
           _leaveRequests = list;
@@ -95,7 +97,7 @@ class _GuruRekapTabState extends State<GuruRekapTab> {
             // Header SMART PKL (Konsisten font 18pt bold)
             SmartPklHeader(
               title: 'Izin & Sakit',
-              onProfileTap: () => widget.onNavigateTab?.call(4),
+              onProfileTap: () => widget.onNavigateTab?.call(5),
             ),
 
             if (_isLoading)
@@ -627,10 +629,10 @@ class _GuruRekapTabState extends State<GuruRekapTab> {
 
     if (confirm != true) return;
 
-    final res = await TeacherService.verifyLeaveRequest(
+    final res = await SupervisorService.verifyLeaveRequest(
       id: id,
       status: 'approved',
-      note: 'Disetujui oleh Guru Pembimbing',
+      note: 'Disetujui oleh Pembimbing Lapangan',
     );
 
     if (!mounted) return;
@@ -639,6 +641,7 @@ class _GuruRekapTabState extends State<GuruRekapTab> {
         SnackBar(content: Text('Pengajuan izin/sakit $studentName disetujui.'), backgroundColor: const Color(0xFF16A34A)),
       );
       _loadLeaveData();
+      widget.onVerified?.call();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(res['message'] ?? 'Gagal memproses.'), backgroundColor: AppColors.error),
@@ -689,10 +692,10 @@ class _GuruRekapTabState extends State<GuruRekapTab> {
 
     if (confirm != true) return;
 
-    final res = await TeacherService.verifyLeaveRequest(
+    final res = await SupervisorService.verifyLeaveRequest(
       id: id,
       status: 'rejected',
-      note: noteController.text.trim().isNotEmpty ? noteController.text.trim() : 'Ditolak oleh Guru Pembimbing',
+      note: noteController.text.trim().isNotEmpty ? noteController.text.trim() : 'Ditolak oleh Pembimbing Lapangan',
     );
 
     if (!mounted) return;
@@ -701,6 +704,7 @@ class _GuruRekapTabState extends State<GuruRekapTab> {
         SnackBar(content: Text('Pengajuan izin $studentName telah ditolak.'), backgroundColor: const Color(0xFFDC2626)),
       );
       _loadLeaveData();
+      widget.onVerified?.call();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(res['message'] ?? 'Gagal memproses.'), backgroundColor: AppColors.error),

@@ -310,11 +310,11 @@ class TeacherService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 6.5 VERIFIKASI IZIN & SAKIT SISWA
+  // 6.5 MONITORING IZIN & SAKIT SISWA (READ-ONLY)
   // ─────────────────────────────────────────────────────────────────────────────
 
   /// GET /api/teacher/leave-requests
-  /// Mengambil daftar pengajuan izin dan sakit siswa bimbingan
+  /// Mengambil daftar pengajuan izin dan sakit siswa bimbingan (hanya lihat)
   static Future<List<Map<String, dynamic>>> getLeaveRequests({String status = 'all'}) async {
     final queryParams = status != 'all' ? '?status=$status' : '';
     final url = Uri.parse('${AuthService.baseUrl}/teacher/leave-requests$queryParams');
@@ -333,48 +333,6 @@ class TeacherService {
       }
     } catch (_) {}
     return [];
-  }
-
-  /// POST /api/teacher/leave-requests/{id}/verify
-  /// Guru menyetujui atau menolak pengajuan izin/sakit
-  static Future<Map<String, dynamic>> verifyLeaveRequest({
-    required int id,
-    required String status, // 'approved' atau 'rejected'
-    String? note,
-  }) async {
-    final url = Uri.parse('${AuthService.baseUrl}/teacher/leave-requests/$id/verify');
-    try {
-      final headers = await _getHeaders();
-      final response = await http
-          .post(
-            url,
-            headers: headers,
-            body: jsonEncode({
-              'status': status,
-              if (note != null && note.isNotEmpty) 'note': note,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      final data = jsonDecode(response.body);
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return {
-          'success': true,
-          'message': data['message'] ?? (status == 'approved' ? 'Pengajuan izin disetujui.' : 'Pengajuan izin ditolak.'),
-          'data': data['data'],
-        };
-      }
-      return {
-        'success': false,
-        'message': data['message'] ?? 'Gagal memproses permohonan izin.',
-        'errors': data['errors'],
-      };
-    } catch (e) {
-      return {
-        'success': false,
-        'message': 'Gagal terhubung ke server ($e)',
-      };
-    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -457,5 +415,30 @@ class TeacherService {
     } catch (e) {
       return {'success': false, 'message': 'Gagal terhubung ke server: $e'};
     }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // REKAPITULASI NILAI AKHIR GABUNGAN (READ-ONLY)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /// GET /api/teacher/assessments
+  /// Mengambil daftar penempatan siswa bimbingan beserta nilai DU/DI & kehadiran
+  static Future<List<Map<String, dynamic>>> getAssessments() async {
+    final url = Uri.parse('${AuthService.baseUrl}/teacher/assessments');
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && data['data'] != null) {
+          final list = data['data']['placements'] as List<dynamic>?;
+          if (list != null) {
+            return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          }
+        }
+      }
+    } catch (_) {}
+    return [];
   }
 }

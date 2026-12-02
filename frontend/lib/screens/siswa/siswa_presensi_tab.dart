@@ -34,7 +34,7 @@ import '../../widgets/status_pill.dart';
 /// ==============================================================================
 class SiswaPresensiTab extends StatefulWidget {
   final Function(int)? onNavigateTab;
-  final int initialSubTab; // 0: Masuk, 1: Pulang, 2: Sakit/Izin
+  final int initialSubTab; // 0: Masuk, 1: Pulang, 2: Sakit/Izin, 3: Riwayat
 
   const SiswaPresensiTab({
     super.key,
@@ -48,7 +48,7 @@ class SiswaPresensiTab extends StatefulWidget {
 
 class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
   // ── Tab State ─────────────────────────────────────────────────────────────
-  late int _activeSubTab; // 0: Masuk, 1: Pulang, 2: Sakit/Izin
+  late int _activeSubTab; // 0: Masuk, 1: Pulang, 2: Sakit/Izin, 3: Riwayat
   int _selectedJenisPengajuan = 0; // 0: Sakit / Medis, 1: Izin Mendesak
   bool _isSubmitting = false;
   bool _isLoadingPlacement = true;
@@ -73,6 +73,11 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
   List<Map<String, dynamic>> _myLeaveRequests = [];
   bool _isLoadingLeaveRequests = false;
 
+  // ── Riwayat Presensi Harian Siswa ─────────────────────────────────────────
+  List<Map<String, dynamic>> _attendanceHistory = [];
+  bool _isLoadingHistory = false;
+  String _historyFilter = 'all'; // all, present, late, izin, sakit, absent
+
   Future<void> _fetchMyLeaveRequests() async {
     setState(() => _isLoadingLeaveRequests = true);
     try {
@@ -84,6 +89,36 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
     } finally {
       if (mounted) {
         setState(() => _isLoadingLeaveRequests = false);
+      }
+    }
+  }
+
+  Future<void> _fetchAttendanceHistory() async {
+    setState(() => _isLoadingHistory = true);
+    try {
+      final results = await Future.wait([
+        StudentService.getAttendances(perPage: 100),
+        StudentService.getLeaveRequests(),
+      ]);
+      final attData = results[0] as Map<String, dynamic>?;
+      final leaveList = results[1] as List<Map<String, dynamic>>;
+
+      final rawList = (attData?['attendances'] as List<dynamic>?) ?? [];
+      final parsedAttendances = rawList
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _attendanceHistory = parsedAttendances;
+          _myLeaveRequests = leaveList;
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingHistory = false);
       }
     }
   }
@@ -175,6 +210,7 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
     _loadPlacementAndDashboard();
     _requestAndGetRealLocation();
     _fetchMyLeaveRequests();
+    _fetchAttendanceHistory();
   }
 
   @override
@@ -351,7 +387,7 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
     }
   }
 
-  // ── Kamera Selfie & Galeri Handler ────────────────────────────────────────
+  // ── Kamera Selfie Handler (Murni Kamera Depan Tanpa Galeri) ─────────────────
   Future<void> _pickSelfiePhoto({bool isMasuk = true}) async {
     try {
       final XFile? photo = await _picker.pickImage(
@@ -373,57 +409,13 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
       }
     } catch (e) {
       if (!mounted) return;
-      final bool? useGallery = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.photo_camera_outlined, color: AppColors.primary),
-              SizedBox(width: 8),
-              Text('Kamera Tidak Siap', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: Text(
-            'Kamera langsung tidak dapat diakses ($e). Apakah Anda ingin mengambil foto dari galeri/file sebagai alternatif selfie?',
-            style: const TextStyle(fontSize: 13),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal', style: TextStyle(color: AppColors.textSecondary)),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text('Buka Galeri', style: TextStyle(color: Colors.white)),
-            ),
-          ],
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Kamera depan tidak dapat diakses ($e). Pastikan izin kamera perangkat aktif.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
         ),
       );
-
-      if (useGallery == true) {
-        try {
-          final XFile? galleryPhoto = await _picker.pickImage(
-            source: ImageSource.gallery,
-            maxWidth: 1024,
-            maxHeight: 1024,
-            imageQuality: 85,
-          );
-          if (galleryPhoto != null && mounted) {
-            setState(() {
-              if (isMasuk) {
-                _selfieCheckInImage = galleryPhoto;
-              } else {
-                _selfieCheckOutImage = galleryPhoto;
-              }
-            });
-          }
-        } catch (_) {}
-      }
     }
   }
 
@@ -810,6 +802,7 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
 
     if (isSuccess) {
       _loadPlacementAndDashboard();
+      _fetchAttendanceHistory();
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -947,6 +940,8 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
       headerTitle = 'Presensi Keluar PKL';
     } else if (_activeSubTab == 2) {
       headerTitle = 'Izin / Sakit';
+    } else if (_activeSubTab == 3) {
+      headerTitle = 'Riwayat Presensi';
     }
 
     return Scaffold(
@@ -964,9 +959,13 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
                 color: AppColors.primary,
                 onRefresh: () async {
                   await _loadPlacementAndDashboard();
-                  await _requestAndGetRealLocation(isManualRefresh: true);
+                  if (_activeSubTab == 0 || _activeSubTab == 1) {
+                    await _requestAndGetRealLocation(isManualRefresh: true);
+                  }
                   if (_activeSubTab == 2) {
                     await _fetchMyLeaveRequests();
+                  } else if (_activeSubTab == 3) {
+                    await _fetchAttendanceHistory();
                   }
                 },
                 child: SingleChildScrollView(
@@ -975,7 +974,7 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
                   child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Segmented Tabs: Masuk | Pulang | Sakit/Izin
+                    // Segmented Tabs: Masuk | Pulang | Sakit/Izin | Riwayat
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -995,40 +994,45 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
                           _buildSegmentedTab(0, 'Masuk'),
                           _buildSegmentedTab(1, 'Pulang'),
                           _buildSegmentedTab(2, 'Sakit/Izin'),
+                          _buildSegmentedTab(3, 'Riwayat'),
                         ],
                       ),
                     ),
                     const SizedBox(height: 14),
 
                     // Time & Status Header Row (Sinkron dengan Server)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.access_time_rounded, size: 16, color: AppColors.primary),
-                            const SizedBox(width: 6),
-                            Text(
-                              _currentTimeString.isNotEmpty ? _currentTimeString : '--:--:-- WIB',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                                letterSpacing: 0.2,
+                    if (_activeSubTab != 3) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.access_time_rounded, size: 16, color: AppColors.primary),
+                              const SizedBox(width: 6),
+                              Text(
+                                _currentTimeString.isNotEmpty ? _currentTimeString : '--:--:-- WIB',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                  letterSpacing: 0.2,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        _buildStatusBadge(),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
+                            ],
+                          ),
+                          _buildStatusBadge(),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                    ],
 
-                    // Konten Tab: Presensi (Masuk/Pulang) atau Pengajuan Izin
+                    // Konten Tab: Presensi (Masuk/Pulang), Pengajuan Izin, atau Riwayat Presensi
                     if (_activeSubTab == 0 || _activeSubTab == 1) ...[
                       _buildPresensiMasukKeluarView(_activeSubTab == 0 ? 'Masuk' : 'Keluar'),
-                    ] else ...[
+                    ] else if (_activeSubTab == 2) ...[
                       _buildPengajuanIzinView(),
+                    ] else ...[
+                      _buildRiwayatPresensiView(),
                     ],
                   ],
                 ),
@@ -1052,12 +1056,14 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
           });
           if (index == 2) {
             _fetchMyLeaveRequests();
+          } else if (index == 3) {
+            _fetchAttendanceHistory();
           } else {
             _loadPlacementAndDashboard();
           }
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           decoration: BoxDecoration(
             color: isSelected ? const Color(0xFFEFF6FF) : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
@@ -1065,24 +1071,27 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
                 ? Border.all(color: const Color(0xFFBFDBFE), width: 1)
                 : null,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                size: 14,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  size: 12,
+                  color: isSelected ? AppColors.primary : AppColors.textMuted,
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2436,6 +2445,484 @@ class _SiswaPresensiTabState extends State<SiswaPresensiTab> {
           }),
         const SizedBox(height: 24),
       ],
+    );
+  }
+
+  // ── View Riwayat Presensi Harian Siswa (No. 10) ────────────────────────────
+  String _classifyAttendanceKey(Map<String, dynamic> item) {
+    final rawStatus = (item['status'] ?? '').toString().toLowerCase();
+    if (rawStatus == 'present') return 'present';
+    if (rawStatus == 'late') return 'late';
+    if (rawStatus == 'absent') return 'absent';
+
+    if (rawStatus == 'excused') {
+      final notes = (item['notes'] ?? '').toString().toLowerCase();
+      if (notes.contains('(sick)') || notes.contains('sakit')) {
+        // Check if notes actually says "(permission)" first so "Izin/Sakit (permission)" maps to izin
+        if (notes.contains('(permission)')) return 'izin';
+        if (notes.contains('(sick)')) return 'sakit';
+        return 'sakit';
+      }
+      if (notes.contains('(permission)') || notes.contains('izin')) {
+        return 'izin';
+      }
+      // Fallback: cocokkan tanggal presensi dengan riwayat pengajuan izin/sakit yang disetujui
+      final attDateStr = (item['attendance_date'] ?? '').toString();
+      final attDate = DateTime.tryParse(attDateStr);
+      if (attDate != null) {
+        for (final lr in _myLeaveRequests) {
+          final lrStatus = (lr['status'] ?? '').toString().toLowerCase();
+          if (lrStatus != 'approved') continue;
+          final sDate = DateTime.tryParse((lr['start_date'] ?? '').toString());
+          final eDate = DateTime.tryParse((lr['end_date'] ?? '').toString()) ?? sDate;
+          if (sDate != null && eDate != null && !attDate.isBefore(sDate) && !attDate.isAfter(eDate)) {
+            final lrType = (lr['type'] ?? '').toString().toLowerCase();
+            if (lrType == 'sick' || lrType == 'sakit') return 'sakit';
+            return 'izin';
+          }
+        }
+      }
+      return 'izin';
+    }
+
+    return rawStatus;
+  }
+
+  String _formatIndoDate(dynamic rawDate) {
+    if (rawDate == null) return '-';
+    final s = rawDate.toString().trim();
+    if (s.isEmpty) return '-';
+    try {
+      final dt = DateTime.parse(s);
+      const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+      final dayName = days[dt.weekday - 1];
+      final monthName = _getMonthName(dt.month);
+      return '$dayName, ${dt.day} $monthName ${dt.year}';
+    } catch (_) {
+      return s;
+    }
+  }
+
+  String _formatWibTime(dynamic rawDateTime) {
+    if (rawDateTime == null) return '-';
+    final s = rawDateTime.toString().trim();
+    if (s.isEmpty) return '-';
+    try {
+      if (s.contains('T') || s.endsWith('Z') || RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(s)) {
+        final dt = DateTime.parse(s).toUtc().add(const Duration(hours: 7));
+        final h = dt.hour.toString().padLeft(2, '0');
+        final m = dt.minute.toString().padLeft(2, '0');
+        return '$h:$m WIB';
+      }
+      final dt = DateTime.tryParse(s);
+      if (dt != null) {
+        final h = dt.hour.toString().padLeft(2, '0');
+        final m = dt.minute.toString().padLeft(2, '0');
+        return '$h:$m WIB';
+      }
+      if (s.length >= 5 && s.contains(':')) {
+        return '${s.substring(0, 5)} WIB';
+      }
+    } catch (_) {}
+    return s;
+  }
+
+  String _cleanExcusedNotes(String rawNotes) {
+    return rawNotes
+        .replaceFirst(RegExp(r'^Izin/Sakit\s*\((sick|permission)\):\s*', caseSensitive: false), '')
+        .trim();
+  }
+
+  Widget _buildRiwayatPresensiView() {
+    int countHadir = 0;
+    int countTerlambat = 0;
+    int countIzinSakit = 0;
+    int countAlfa = 0;
+
+    for (final item in _attendanceHistory) {
+      final key = _classifyAttendanceKey(item);
+      if (key == 'present') {
+        countHadir++;
+      } else if (key == 'late') {
+        countTerlambat++;
+      } else if (key == 'izin' || key == 'sakit') {
+        countIzinSakit++;
+      } else if (key == 'absent') {
+        countAlfa++;
+      }
+    }
+
+    final filtered = _historyFilter == 'all'
+        ? _attendanceHistory
+        : _attendanceHistory.where((item) => _classifyAttendanceKey(item) == _historyFilter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header Bagian Riwayat Presensi
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Riwayat Presensi Harian',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Total ${_attendanceHistory.length} catatan kehadiran PKL',
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.primary),
+              onPressed: _fetchAttendanceHistory,
+              tooltip: 'Muat Ulang Riwayat',
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Ringkasan 4 Statistik Singkat
+        Row(
+          children: [
+            _buildHistoryStatTile('Hadir', countHadir, const Color(0xFF16A34A), const Color(0xFFDCFCE7)),
+            const SizedBox(width: 8),
+            _buildHistoryStatTile('Terlambat', countTerlambat, const Color(0xFFD97706), const Color(0xFFFEF3C7)),
+            const SizedBox(width: 8),
+            _buildHistoryStatTile('Izin/Sakit', countIzinSakit, const Color(0xFF2563EB), const Color(0xFFEFF6FF)),
+            const SizedBox(width: 8),
+            _buildHistoryStatTile('Alfa', countAlfa, const Color(0xFFDC2626), const Color(0xFFFEE2E2)),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Filter Chips Horizontal
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildHistoryFilterChip('all', 'Semua'),
+              const SizedBox(width: 8),
+              _buildHistoryFilterChip('present', 'Hadir'),
+              const SizedBox(width: 8),
+              _buildHistoryFilterChip('late', 'Terlambat'),
+              const SizedBox(width: 8),
+              _buildHistoryFilterChip('izin', 'Izin'),
+              const SizedBox(width: 8),
+              _buildHistoryFilterChip('sakit', 'Sakit'),
+              const SizedBox(width: 8),
+              _buildHistoryFilterChip('absent', 'Alfa'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        if (_isLoadingHistory)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        else if (filtered.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.cardBorder),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.history_toggle_off_rounded, size: 36, color: Color(0xFF94A3B8)),
+                const SizedBox(height: 8),
+                Text(
+                  _attendanceHistory.isEmpty
+                      ? 'Belum ada riwayat presensi tercatat.'
+                      : 'Tidak ada data presensi dengan status ini.',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          )
+        else
+          ...filtered.map(_buildAttendanceHistoryCard),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  Widget _buildHistoryStatTile(String label, int count, Color textColor, Color bgColor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: textColor),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryFilterChip(String value, String label) {
+    final bool selected = _historyFilter == value;
+    return GestureDetector(
+      onTap: () => setState(() => _historyFilter = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? AppColors.primary : const Color(0xFFCBD5E1),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttendanceHistoryCard(Map<String, dynamic> item) {
+    final key = _classifyAttendanceKey(item);
+    final int lateMinutes = int.tryParse(item['late_minutes']?.toString() ?? '') ?? 0;
+    final String dateLabel = _formatIndoDate(item['attendance_date']);
+    final String checkInLabel = _formatWibTime(item['check_in_at']);
+    final String checkOutLabel = item['check_out_at'] != null
+        ? _formatWibTime(item['check_out_at'])
+        : 'Belum Pulang';
+    final String rawNotes = (item['notes'] ?? '').toString().trim();
+
+    String statusText;
+    PillStyle pillStyle;
+    IconData statusIcon;
+
+    switch (key) {
+      case 'present':
+        statusText = 'Hadir';
+        pillStyle = PillStyle.success;
+        statusIcon = Icons.check_circle_outline_rounded;
+        break;
+      case 'late':
+        statusText = lateMinutes > 0 ? 'Terlambat ($lateMinutes mnt)' : 'Terlambat';
+        pillStyle = PillStyle.warning;
+        statusIcon = Icons.schedule_rounded;
+        break;
+      case 'sakit':
+        statusText = 'Sakit';
+        pillStyle = PillStyle.primary;
+        statusIcon = Icons.medical_services_outlined;
+        break;
+      case 'izin':
+        statusText = 'Izin';
+        pillStyle = PillStyle.info;
+        statusIcon = Icons.event_note_rounded;
+        break;
+      case 'absent':
+        statusText = 'Alfa';
+        pillStyle = PillStyle.error;
+        statusIcon = Icons.cancel_outlined;
+        break;
+      default:
+        statusText = key.isNotEmpty ? key : '-';
+        pillStyle = PillStyle.neutral;
+        statusIcon = Icons.info_outline_rounded;
+    }
+
+    final bool isCheckInType = key == 'present' || key == 'late';
+    final bool isExcusedType = key == 'izin' || key == 'sakit';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.calendar_today_rounded, size: 14, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  dateLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusPill(
+                text: statusText,
+                style: pillStyle,
+                icon: statusIcon,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 10),
+          if (isCheckInType)
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.login_rounded, size: 14, color: Color(0xFF16A34A)),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Jam Masuk',
+                            style: TextStyle(fontSize: 10.5, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            checkInLabel,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.logout_rounded, size: 14, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Jam Pulang',
+                            style: TextStyle(fontSize: 10.5, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            checkOutLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: item['check_out_at'] != null ? AppColors.textPrimary : AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else if (isExcusedType)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    rawNotes.isNotEmpty
+                        ? _cleanExcusedNotes(rawNotes)
+                        : 'Ketidakhadiran tercatat dengan keterangan $statusText.',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Disetujui Pembimbing Lapangan DU/DI',
+                    style: TextStyle(fontSize: 10.5, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Text(
+                rawNotes.isNotEmpty ? rawNotes : 'Tidak hadir tanpa keterangan pada hari kerja ini.',
+                style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

@@ -185,7 +185,8 @@ class _GuruLogbookDetailScreenState extends State<GuruLogbookDetailScreen> {
     final activityResult = logbook['result']?.toString();
     final activityObstacles = logbook['obstacles']?.toString();
 
-    final dudiFeedback = logbook['verification_comment']?.toString() ??
+    final dudiFeedback = logbook['dudi_note']?.toString() ??
+        logbook['verification_comment']?.toString() ??
         logbook['dudi_feedback']?.toString() ??
         logbook['verification_note']?.toString() ??
         (logbook['status'] == 'approved' ? 'Pekerjaan rapi sesuai standar industri.' : 'Menunggu review instruktur DUDI.');

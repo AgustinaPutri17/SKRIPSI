@@ -8,11 +8,13 @@ use App\Http\Requests\Supervisor\UpdateSupervisorLocationRequest;
 use App\Http\Requests\Supervisor\VerifyJournalRequest;
 use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\JournalResource;
+use App\Http\Resources\LeaveRequestResource;
 use App\Http\Resources\LocationResource;
 use App\Http\Resources\StudentResource;
 use App\Models\Assessment;
 use App\Models\Attendance;
 use App\Models\Journal;
+use App\Models\LeaveRequest;
 use App\Models\Location;
 use App\Models\Placement;
 use App\Models\ProjectReview;
@@ -310,6 +312,34 @@ class SupervisorController extends Controller
     }
 
     /**
+     * Field supervisor adds guidance note / comment to student logbook.
+     */
+    public function addComment(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'comment' => 'required|string|max:1000',
+        ]);
+
+        $placementIds = $this->getSupervisorPlacementIds($request);
+        $journal = Journal::whereIn('placement_id', $placementIds)->findOrFail($id);
+
+        \App\Models\LogbookComment::updateOrCreate(
+            [
+                'logbook_id' => $journal->id,
+                'user_id' => $request->user()->id,
+            ],
+            [
+                'comment' => $request->comment,
+            ]
+        );
+
+        return $this->success(
+            new JournalResource($journal->fresh(['comments.user', 'placement.student', 'placement.location', 'verifier'])),
+            'Komentar pembimbing lapangan berhasil dikirim.'
+        );
+    }
+
+    /**
      * List attendances for supervisor's students.
      */
     public function attendances(Request $request): JsonResponse
@@ -394,6 +424,7 @@ class SupervisorController extends Controller
             if ($att) {
                 if ($att->status === 'sick') $statusLabel = 'Sakit';
                 elseif ($att->status === 'permission') $statusLabel = 'Izin';
+                elseif ($att->status === 'excused') $statusLabel = 'Izin/Sakit';
                 elseif ($att->status === 'absent') $statusLabel = 'Alpa';
                 elseif ($isLate) $statusLabel = 'Hadir (Terlambat)';
                 elseif ($isPresent) $statusLabel = 'Hadir (Tepat Waktu)';
@@ -447,6 +478,11 @@ class SupervisorController extends Controller
         // 5. Projek Siswa
         $projectsCount = ProjectSubmission::whereIn('placement_id', $placementIds)->count();
 
+        // 6. Pengajuan Izin / Sakit Pending
+        $leavePending = LeaveRequest::whereIn('placement_id', $placementIds)
+            ->where('status', 'pending')
+            ->count();
+
         return $this->success([
             'total_students' => $totalStudents,
             'attendance_today' => $presentTodayCount,
@@ -455,6 +491,7 @@ class SupervisorController extends Controller
             'attendance_rate' => $avgAttendanceRate,
             'on_time_rate' => $avgOnTimeRate,
             'journals_pending' => $journalsPendingCount,
+            'leave_pending' => $leavePending,
             'projects_count' => $projectsCount,
             'assessment_summary' => [
                 'total_students' => $totalStudents,
@@ -499,7 +536,9 @@ class SupervisorController extends Controller
                 'document_name' => $sub->document_name,
                 'document_size' => $sub->document_size,
                 'document_url' => $sub->document_name ? url('/api/projects/' . $sub->id . '/document') : ($sub->document_path ? asset('storage/' . $sub->document_path) : null),
+                'google_docs_url' => $sub->google_docs_url,
                 'status' => $sub->status,
+                'teacher_guidance_status' => $sub->teacher_guidance_status,
                 'submitted_at' => $sub->submitted_at?->toIso8601String(),
                 'updated_at' => $sub->updated_at?->toIso8601String(),
                 'reviews' => $sub->reviews->map(function ($r) {
@@ -550,7 +589,9 @@ class SupervisorController extends Controller
             'document_name' => $sub->document_name,
             'document_size' => $sub->document_size,
             'document_url' => $sub->document_name ? url('/api/projects/' . $sub->id . '/document') : ($sub->document_path ? asset('storage/' . $sub->document_path) : null),
+            'google_docs_url' => $sub->google_docs_url,
             'status' => $sub->status,
+            'teacher_guidance_status' => $sub->teacher_guidance_status,
             'submitted_at' => $sub->submitted_at?->toIso8601String(),
             'updated_at' => $sub->updated_at?->toIso8601String(),
             'reviews' => $sub->reviews->map(function ($r) {
@@ -606,5 +647,76 @@ class SupervisorController extends Controller
                 ? 'Projek siswa berhasil disetujui (ACC).'
                 : 'Projek siswa dikembalikan untuk revisi beserta catatan instruktur.',
         ]);
+    }
+
+    /**
+     * List leave / sick requests of students under this field supervisor.
+     */
+    public function leaveRequests(Request $request): JsonResponse
+    {
+        $placementIds = $this->getSupervisorPlacementIds($request);
+
+        $query = LeaveRequest::with(['placement.student.user', 'placement.location', 'placement.fieldSupervisor.user', 'reviewer'])
+            ->whereIn('placement_id', $placementIds);
+
+        if ($request->has('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        $leaveRequests = $query->latest('created_at')->get();
+
+        return $this->success([
+            'leave_requests' => LeaveRequestResource::collection($leaveRequests),
+            'total' => $leaveRequests->count(),
+        ]);
+    }
+
+    /**
+     * Field supervisor approves or rejects leave / sick request.
+     */
+    public function verifyLeaveRequest(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'note' => 'nullable|string|max:500',
+        ]);
+
+        $placementIds = $this->getSupervisorPlacementIds($request);
+        $leaveRequest = LeaveRequest::with(['placement.student', 'placement.location'])
+            ->whereIn('placement_id', $placementIds)
+            ->findOrFail($id);
+
+        $leaveRequest->update([
+            'status' => $request->status,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+            'reviewer_note' => $request->note ?? ($request->status === 'approved' ? 'Pengajuan izin/sakit disetujui.' : 'Pengajuan izin/sakit ditolak.'),
+        ]);
+
+        // Jika disetujui, otomatis sinkronkan data di tabel attendances (status = excused) untuk rentang tanggal
+        if ($request->status === 'approved') {
+            $startDate = $leaveRequest->start_date ? \Carbon\Carbon::parse($leaveRequest->start_date) : now();
+            $endDate = $leaveRequest->end_date ? \Carbon\Carbon::parse($leaveRequest->end_date) : $startDate;
+
+            $current = $startDate->copy();
+            while ($current->lte($endDate)) {
+                Attendance::updateOrCreate(
+                    [
+                        'placement_id' => $leaveRequest->placement_id,
+                        'attendance_date' => $current->toDateString(),
+                    ],
+                    [
+                        'status' => 'excused',
+                        'notes' => 'Izin/Sakit (' . $leaveRequest->type . '): ' . ($leaveRequest->reason ?? 'Disetujui pembimbing lapangan'),
+                    ]
+                );
+                $current->addDay();
+            }
+        }
+
+        return $this->success(
+            new LeaveRequestResource($leaveRequest->fresh(['placement.student.user', 'placement.location', 'reviewer'])),
+            $request->status === 'approved' ? 'Pengajuan izin/sakit berhasil disetujui.' : 'Pengajuan izin/sakit berhasil ditolak.'
+        );
     }
 }

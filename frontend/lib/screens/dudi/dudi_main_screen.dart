@@ -10,6 +10,7 @@ import 'dudi_lokasi_screen.dart';
 import 'dudi_logbook_detail_screen.dart';
 import 'dudi_penilaian_screen.dart';
 import 'dudi_projek_detail_screen.dart';
+import 'dudi_izin_tab.dart';
 
 /// ==============================================================================
 /// HALAMAN UTAMA PEMBIMBING DUDI (SMART PKL)
@@ -60,6 +61,7 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
 
   final String _selectedLogbookFilter = 'all'; // 'all', 'submitted', 'approved', 'rejected'
   int _studentAttendanceFilter = 0; // 0: Semua, 1: Hadir, 2: Belum Hadir
+  Key _izinKey = UniqueKey();
 
   @override
   void initState() {
@@ -69,9 +71,12 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
   }
 
   void _onTabTapped(int index) {
-    final safeIndex = index.clamp(0, 4);
+    final safeIndex = index.clamp(0, 5);
     setState(() {
       _currentIndex = safeIndex;
+      if (safeIndex == 4) {
+        _izinKey = UniqueKey();
+      }
     });
     if (safeIndex == 0) {
       _loadDashboard();
@@ -80,6 +85,7 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
     if (safeIndex == 1) _loadStudents();
     if (safeIndex == 2) _loadLogbooks();
     if (safeIndex == 3) _loadProjects();
+    if (safeIndex == 4) _loadDashboard();
   }
 
   Future<void> _loadAllData() async {
@@ -171,11 +177,17 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final int pendingLeaves = (_dashboardData?['leave_pending'] as num?)?.toInt() ?? 0;
     final List<Widget> pages = [
       _buildBerandaTab(),
       _buildSiswaTab(),
       _buildLogbookTab(),
       _buildProjekTab(),
+      DudiIzinTab(
+        key: _izinKey,
+        onNavigateTab: _onTabTapped,
+        onVerified: _loadDashboard,
+      ),
       _buildProfilTab(),
     ];
 
@@ -206,19 +218,19 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
           type: BottomNavigationBarType.fixed,
           selectedItemColor: const Color(0xFF2563EB),
           unselectedItemColor: const Color(0xFF64748B),
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
+          selectedFontSize: 10,
+          unselectedFontSize: 10,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-          items: const [
-            BottomNavigationBarItem(
+          items: [
+            const BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Icon(Icons.dashboard_rounded, size: 22),
               ),
               label: 'Beranda',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Icon(Icons.assignment_turned_in_outlined, size: 22),
@@ -229,14 +241,14 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
               ),
               label: 'Nilai PKL',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Icon(Icons.fact_check_rounded, size: 22),
               ),
               label: 'Logbook',
             ),
-            BottomNavigationBarItem(
+            const BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Icon(Icons.assignment_outlined, size: 22),
@@ -248,6 +260,27 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
               label: 'Projek',
             ),
             BottomNavigationBarItem(
+              icon: Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Badge(
+                  isLabelVisible: pendingLeaves > 0,
+                  label: Text('$pendingLeaves', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  backgroundColor: const Color(0xFFDC2626),
+                  child: const Icon(Icons.medical_services_outlined, size: 22),
+                ),
+              ),
+              activeIcon: Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Badge(
+                  isLabelVisible: pendingLeaves > 0,
+                  label: Text('$pendingLeaves', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  backgroundColor: const Color(0xFFDC2626),
+                  child: const Icon(Icons.medical_services_rounded, size: 22),
+                ),
+              ),
+              label: 'Izin & Sakit',
+            ),
+            const BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Icon(Icons.person_outline_rounded, size: 22),
@@ -330,7 +363,7 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
           children: [
             SmartPklHeader(
               title: 'Beranda',
-              onProfileTap: () => _onTabTapped(4),
+              onProfileTap: () => _onTabTapped(5),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -908,7 +941,7 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
           children: [
             SmartPklHeader(
               title: 'Nilai PKL',
-              onProfileTap: () => _onTabTapped(4),
+              onProfileTap: () => _onTabTapped(5),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -1124,7 +1157,7 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
           children: [
             SmartPklHeader(
               title: 'Verifikasi Logbook',
-              onProfileTap: () => _onTabTapped(4),
+              onProfileTap: () => _onTabTapped(5),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -1314,7 +1347,7 @@ class _DudiMainScreenState extends State<DudiMainScreen> {
           children: [
             SmartPklHeader(
               title: 'Projek',
-              onProfileTap: () => _onTabTapped(4),
+              onProfileTap: () => _onTabTapped(5),
             ),
             Expanded(
               child: RefreshIndicator(

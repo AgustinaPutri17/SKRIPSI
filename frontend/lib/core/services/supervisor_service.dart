@@ -427,6 +427,43 @@ class SupervisorService {
     }
   }
 
+  /// POST /api/supervisor/logbooks/{id}/comment
+  /// Pembimbing lapangan mengirim/membalas komentar bimbingan pada logbook siswa
+  static Future<Map<String, dynamic>> addLogbookComment({
+    required int id,
+    required String comment,
+  }) async {
+    final url = Uri.parse('${AuthService.baseUrl}/supervisor/logbooks/$id/comment');
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            url,
+            headers: headers,
+            body: jsonEncode({'comment': comment}),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Komentar pembimbing lapangan berhasil dikirim.',
+          'data': data['data'],
+        };
+      }
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Gagal mengirim komentar.',
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Gagal terhubung ke server ($e)',
+      };
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
   // 7.4 VERIFIKASI PROJEK SISWA
   // ─────────────────────────────────────────────────────────────────────────────
@@ -532,5 +569,73 @@ class SupervisorService {
       }
     } catch (_) {}
     return [];
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 7.5 VERIFIKASI IZIN & SAKIT SISWA OLEH PEMBIMBING LAPANGAN
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /// GET /api/supervisor/leave-requests
+  /// Mengambil daftar pengajuan izin dan sakit siswa bimbingan DU/DI
+  static Future<List<Map<String, dynamic>>> getLeaveRequests({String status = 'all'}) async {
+    final queryParams = status != 'all' ? '?status=$status' : '';
+    final url = Uri.parse('${AuthService.baseUrl}/supervisor/leave-requests$queryParams');
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && data['data'] != null) {
+          final list = data['data']['leave_requests'] as List<dynamic>?;
+          if (list != null) {
+            return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          }
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  /// POST /api/supervisor/leave-requests/{id}/verify
+  /// Pembimbing lapangan menyetujui atau menolak pengajuan izin/sakit siswa
+  static Future<Map<String, dynamic>> verifyLeaveRequest({
+    required int id,
+    required String status, // 'approved' atau 'rejected'
+    String? note,
+  }) async {
+    final url = Uri.parse('${AuthService.baseUrl}/supervisor/leave-requests/$id/verify');
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            url,
+            headers: headers,
+            body: jsonEncode({
+              'status': status,
+              if (note != null && note.isNotEmpty) 'note': note,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return {
+          'success': true,
+          'message': data['message'] ?? (status == 'approved' ? 'Pengajuan izin disetujui.' : 'Pengajuan izin ditolak.'),
+          'data': data['data'],
+        };
+      }
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Gagal memproses permohonan izin.',
+        'errors': data['errors'],
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Gagal terhubung ke server ($e)',
+      };
+    }
   }
 }
