@@ -14,7 +14,6 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Student\StudentController;
 use App\Http\Controllers\Api\Supervisor\SupervisorController;
 use App\Http\Controllers\Api\Teacher\TeacherController;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 // ─────────────────────────────────────────────
@@ -22,15 +21,6 @@ use Illuminate\Support\Facades\Route;
 // ─────────────────────────────────────────────
 Route::get('/ping', function () {
     return response()->json(['status' => 'ok', 'message' => 'PKL Monitoring API is running']);
-});
-Route::get('/seed-db', function () {
-    Artisan::call('migrate', ['--force' => true]);
-    Artisan::call('db:seed', ['--force' => true]);
-    return response()->json([
-        'status' => 'success',
-        'message' => 'Database successfully migrated and seeded!',
-        'output' => Artisan::output(),
-    ]);
 });
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
 
@@ -89,10 +79,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Auth endpoints
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me', [AuthController::class, 'me']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
-    Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
-    Route::post('/user/change-password', [AuthController::class, 'changePassword']);
 
     // Direct stream/view of project document (PDF) for all authenticated roles
     Route::match(['GET', 'OPTIONS'], '/projects/{id}/document', function ($id, \Illuminate\Http\Request $request) {
@@ -150,28 +137,27 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Users Management & Admin Password Reset
         Route::post('/users/{id}/reset-password', [AdminUserController::class, 'resetPassword']);
-        Route::apiResource('users', AdminUserController::class)->except(['store']);
+        Route::apiResource('users', AdminUserController::class)->only(['index']);
 
         // Students CRUD
-        Route::apiResource('students', AdminStudentController::class);
+        Route::apiResource('students', AdminStudentController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Teachers CRUD
-        Route::apiResource('teachers', AdminTeacherController::class);
+        Route::apiResource('teachers', AdminTeacherController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Field Supervisors CRUD
-        Route::apiResource('field-supervisors', AdminFieldSupervisorController::class);
+        Route::apiResource('field-supervisors', AdminFieldSupervisorController::class)->only(['index', 'store', 'destroy']);
 
         // Locations CRUD
-        Route::apiResource('locations', AdminLocationController::class);
+        Route::apiResource('locations', AdminLocationController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Periods CRUD & Activation
         Route::post('/periods/{id}/activate', [AdminPeriodController::class, 'activate']);
-        Route::apiResource('periods', AdminPeriodController::class);
+        Route::apiResource('periods', AdminPeriodController::class)->only(['index', 'store', 'destroy']);
 
-        // Placements CRUD & Toggle Status
+        // Placements Management & Assessment Deletion
         Route::delete('/placements/{id}/assessment', [AdminPlacementController::class, 'deleteAssessment']);
-        Route::post('/placements/{id}/toggle-status', [AdminPlacementController::class, 'toggleStatus']);
-        Route::apiResource('placements', AdminPlacementController::class);
+        Route::apiResource('placements', AdminPlacementController::class)->only(['index', 'store', 'update']);
 
         // Rekap Kehadiran (Attendances)
         Route::get('/attendances/export', [AdminAttendanceController::class, 'export']);
@@ -179,7 +165,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/attendances/{id}', [AdminAttendanceController::class, 'destroy']);
 
         // Rekap Logbook / Jurnal (Logbooks)
-        Route::get('/logbooks/export', [AdminLogbookController::class, 'export']);
         Route::get('/logbooks', [AdminLogbookController::class, 'index']);
         Route::delete('/logbooks/{id}', [AdminLogbookController::class, 'destroy']);
     });
@@ -189,23 +174,18 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/dashboard', [StudentController::class, 'dashboard']);
 
-        // Profile
+        // Profile & Active Placement
         Route::get('/profile', [StudentController::class, 'profile']);
-        Route::put('/profile', [StudentController::class, 'updateProfile']);
-
-        // Active placement
         Route::get('/placement', [StudentController::class, 'placement']);
 
         // Attendance
         Route::get('/attendances', [StudentController::class, 'attendances']);
         Route::post('/attendances/check-in', [StudentController::class, 'checkIn']);
         Route::post('/attendances/check-out', [StudentController::class, 'checkOut']);
-        Route::get('/attendances/{id}', [StudentController::class, 'showAttendance']);
 
         // Logbooks
         Route::get('/logbooks', [StudentController::class, 'journals']);
         Route::post('/logbooks', [StudentController::class, 'storeJournal']);
-        Route::get('/logbooks/{id}', [StudentController::class, 'showJournal']);
         Route::put('/logbooks/{id}', [StudentController::class, 'updateJournal']);
         Route::delete('/logbooks/{id}', [StudentController::class, 'destroyJournal']);
         Route::post('/logbooks/{id}/submit', [StudentController::class, 'submitJournal']);
@@ -216,13 +196,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Projects (Projek Siswa)
         Route::get('/projects', [StudentController::class, 'getProject']);
-        Route::get('/project', [StudentController::class, 'getProject']);
         Route::post('/projects', [StudentController::class, 'saveProject']);
-        Route::post('/project', [StudentController::class, 'saveProject']);
-        Route::get('/projects/history', [StudentController::class, 'getProjectHistory']);
-
-        // Assessment (Nilai & Catatan PKL DU/DI)
-        Route::get('/assessment', [StudentController::class, 'getAssessment']);
     });
 
     // ── Teacher routes ────────────────────────
@@ -230,12 +204,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/dashboard', [TeacherController::class, 'dashboard']);
         Route::get('/students', [TeacherController::class, 'students']);
-        Route::get('/students/{id}', [TeacherController::class, 'showStudent']);
         Route::get('/attendances', [TeacherController::class, 'attendances']);
         Route::get('/logbooks', [TeacherController::class, 'journals']);
         Route::get('/logbooks/{id}', [TeacherController::class, 'showJournal']);
-        Route::post('/logbooks/{id}/approve', [TeacherController::class, 'approveJournal']);
-        Route::post('/logbooks/{id}/reject', [TeacherController::class, 'rejectJournal']);
         Route::post('/logbooks/{id}/comment', [TeacherController::class, 'addComment']);
 
         // Leave Requests (Izin & Sakit - Read-only monitoring for Teacher)
@@ -255,7 +226,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/dashboard', [SupervisorController::class, 'dashboard']);
         Route::get('/students', [SupervisorController::class, 'students']);
-        Route::get('/students/{id}', [SupervisorController::class, 'showStudent']);
         Route::get('/students/{id}/assessment', [SupervisorController::class, 'getStudentAssessment']);
         Route::post('/students/{id}/assessment', [SupervisorController::class, 'saveStudentAssessment']);
 
@@ -267,7 +237,6 @@ Route::middleware('auth:sanctum')->group(function () {
         // Field Supervisor Location Management
         Route::get('/locations', [SupervisorController::class, 'locations']);
         Route::post('/locations', [SupervisorController::class, 'storeLocation']);
-        Route::get('/locations/{id}', [SupervisorController::class, 'showLocation']);
         Route::put('/locations/{id}', [SupervisorController::class, 'updateLocation']);
 
         // Logbooks
@@ -275,7 +244,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/logbooks/{id}', [SupervisorController::class, 'showJournal']);
         Route::post('/logbooks/{id}/approve', [SupervisorController::class, 'approveJournal']);
         Route::post('/logbooks/{id}/reject', [SupervisorController::class, 'rejectJournal']);
-        Route::post('/logbooks/{id}/comment', [SupervisorController::class, 'addComment']);
 
         // Leave Requests (Izin & Sakit - Verification by Field Supervisor)
         Route::get('/leave-requests', [SupervisorController::class, 'leaveRequests']);
